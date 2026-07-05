@@ -40,7 +40,9 @@ export function LandingNotify() {
   }
 
   return (
-    <div className="glass pointer-events-auto fixed bottom-6 left-3 z-[900] w-[300px] max-w-[calc(100vw-1.5rem)] rounded-2xl border border-electric/25 bg-electric/[0.07] p-3.5">
+    // Mobile: a banner up top (the bottom edge belongs to the sheet toggle +
+    // map controls). Desktop: tucked bottom-left as before.
+    <div className="glass pointer-events-auto fixed inset-x-3 top-32 z-[900] rounded-2xl border border-electric/25 bg-electric/[0.07] p-3.5 sm:inset-x-auto sm:bottom-6 sm:left-3 sm:top-auto sm:w-[300px]">
       <p className="text-[13px] font-bold text-white/90">🔔 Don&apos;t miss your people</p>
       <p className="mt-1 text-[12px] leading-snug text-white/60">
         Turn on notifications and we&apos;ll ping you when a dev sends you sympathy or a Good4U — and the second

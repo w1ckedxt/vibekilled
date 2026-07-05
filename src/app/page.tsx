@@ -110,6 +110,9 @@ export default function Home() {
   const [sheetOpen, setSheetOpen] = useState(false);
   // Tap the ✕ to stash the big CTA and roam the map; a compact pill brings it back.
   const [ctaDismissed, setCtaDismissed] = useState(false);
+  // Any pin card open? On phones the hero CTA steps aside for it (they both
+  // want the centre of the screen) and returns the moment the card closes.
+  const [cardOpen, setCardOpen] = useState(false);
   // Bumped on every kill so the DROPPED celebration replays (with a diagnosis).
   const [drop, setDrop] = useState<{ seq: number; dx: string }>({ seq: 0, dx: "" });
   // Satirical "Wall Weather" storm overlay toggle.
@@ -327,7 +330,7 @@ export default function Home() {
 
   return (
     <main className="relative h-full w-full overflow-hidden">
-      <MapView pins={visiblePins} myPinId={myPinId} focusTarget={focus} arriveTarget={arrive} globalViewSeq={globalSeq} weather={weatherOn} />
+      <MapView pins={visiblePins} myPinId={myPinId} focusTarget={focus} arriveTarget={arrive} globalViewSeq={globalSeq} weather={weatherOn} onCardToggle={setCardOpen} />
 
       <div className="pointer-events-none absolute inset-0 z-[600]">
         {/* Header */}
@@ -406,8 +409,13 @@ export default function Home() {
               <KillButton variant="compact" onClick={() => setModalOpen(true)} />
             </div>
           ) : (
-            // Mobile: dead-center. Desktop: down at the bottom of the map.
-            <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 sm:top-auto sm:bottom-8 sm:translate-y-0">
+            // Mobile: dead-center — but it steps aside while a card is open so
+            // it never buries the card's buttons. Desktop: bottom of the map.
+            <div
+              className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 sm:top-auto sm:bottom-8 sm:translate-y-0 ${
+                cardOpen ? "hidden sm:block" : ""
+              }`}
+            >
               <KillButton onClick={() => setModalOpen(true)} onDismiss={() => setCtaDismissed(true)} />
             </div>
           ))}

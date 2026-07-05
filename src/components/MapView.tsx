@@ -83,6 +83,14 @@ function cullPins(
 
 // One marker. Memoized so an unchanged pin never re-renders on a poll — that's
 // what stops the whole map from flickering/"refreshing" every few seconds.
+// Keep auto-panned popups clear of the fixed overlay furniture: the provider
+// filter bar up top (taller zone on phones, where it sits below the header)
+// and the bottom sheet toggle. Computed once — a mid-session resize just gets
+// slightly conservative padding.
+const COMPACT = typeof window !== "undefined" && window.innerWidth < 640;
+const POPUP_PAD_TOP: [number, number] = COMPACT ? [12, 132] : [12, 60];
+const POPUP_PAD_BOTTOM: [number, number] = COMPACT ? [12, 140] : [12, 24];
+
 const PinMarker = memo(function PinMarker({
   pin,
   mine,
@@ -128,6 +136,8 @@ const PinMarker = memo(function PinMarker({
         closeOnClick={!mine}
         maxWidth={mine ? 340 : 300}
         minWidth={mine ? 300 : 0}
+        autoPanPaddingTopLeft={POPUP_PAD_TOP}
+        autoPanPaddingBottomRight={POPUP_PAD_BOTTOM}
         className={mine ? "vk-mypopup" : undefined}
       >
         <PinPopup pin={pin} isMine={mine} />
@@ -223,6 +233,16 @@ function BoundsTracker({ onChange }: { onChange: (b: L.LatLngBounds) => void }) 
   return null;
 }
 
+// Tells the page whether ANY card (popup) is open — on small screens the big
+// CTA steps aside while you're reading a card instead of covering its buttons.
+function PopupWatcher({ onToggle }: { onToggle: (open: boolean) => void }) {
+  useMapEvents({
+    popupopen: () => onToggle(true),
+    popupclose: () => onToggle(false),
+  });
+  return null;
+}
+
 // Jumps back out to the whole world when the user hits "Global View".
 function GlobalViewController({ seq }: { seq: number }) {
   const map = useMap();
@@ -243,6 +263,7 @@ export default function MapView({
   arriveTarget = null,
   globalViewSeq = 0,
   weather = false,
+  onCardToggle,
 }: {
   pins: Pin[];
   myPinId: string | null;
@@ -250,6 +271,8 @@ export default function MapView({
   arriveTarget?: ArriveTarget | null;
   globalViewSeq?: number;
   weather?: boolean;
+  /** Fires when any pin card opens/closes (mobile hides the big CTA meanwhile). */
+  onCardToggle?: (open: boolean) => void;
 }) {
   const markerRefs = useRef(new Map<string, L.Marker>());
   const [bounds, setBounds] = useState<L.LatLngBounds | null>(null);
@@ -305,6 +328,7 @@ export default function MapView({
       {weather && <WallWeather pins={pins} />}
 
       <Fireworks pins={pins} />
+      {onCardToggle && <PopupWatcher onToggle={onCardToggle} />}
       <BoundsTracker onChange={setBounds} />
       <FocusController focusTarget={focusTarget} pins={pins} markerRefs={markerRefs} />
       <ArriveController arriveAt={arriveTarget} />
