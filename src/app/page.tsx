@@ -344,8 +344,6 @@ export default function Home() {
               <span className="text-electric">&gt;</span> dev-down-detector
             </p>
             <SallyBadge />
-            {/* Sally's live listening list — one source: the CynicalSally backend */}
-            <NowPlaying />
           </div>
         </div>
 
@@ -362,6 +360,8 @@ export default function Home() {
         {/* LEFT column (desktop): Glory — Medals / Vibe Kings. Full-height like
             the right rail; panels grow into it and scroll inside themselves. */}
         <div className="absolute bottom-6 left-3 top-24 hidden w-[340px] flex-col gap-2 lg:flex">
+          {/* Sally's live listening list — one source: the CynicalSally backend */}
+          <NowPlaying />
           <TabBar
             tabs={[{ key: "medals", label: "🏅 Medals" }, { key: "kings", label: "👑 Vibe Kings" }]}
             active={leftTab}

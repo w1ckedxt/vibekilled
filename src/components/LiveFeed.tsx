@@ -32,7 +32,8 @@ const KILL_QUIPS = [
   (e: FeedEvent) => `Got 429'd by ${provider(e.provider).label}. Hang in there.`,
   (e: FeedEvent) => `Send thoughts & coffee ☕ — ${durLabel(e.minutes)} to go.`,
   (e: FeedEvent) => `${durLabel(e.minutes)} in the penalty box. RIP the flow state.`,
-  (e: FeedEvent) => `Dev Down #${e.seq} · grass-pilled for ${durLabel(e.minutes)}.`,
+  // Ambient kills carry no global seq — give them the plain variant.
+  (e: FeedEvent) => (e.seq ? `Dev Down #${e.seq} · grass-pilled for ${durLabel(e.minutes)}.` : `Grass-pilled for ${durLabel(e.minutes)}. It happens to the best.`),
 ];
 
 const REVIVE_LINES = [

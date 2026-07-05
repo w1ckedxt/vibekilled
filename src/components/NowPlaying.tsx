@@ -44,7 +44,7 @@ export function NowPlaying() {
       target="_blank"
       rel="noopener noreferrer"
       title={`${track.name} — ${track.artist}`}
-      className="glass pointer-events-auto mt-1.5 flex max-w-[250px] items-center gap-2 rounded-full py-1 pl-2.5 pr-3 opacity-85 transition hover:opacity-100"
+      className="glass pointer-events-auto flex items-center gap-2 rounded-full py-1.5 pl-3 pr-3.5 opacity-90 transition hover:opacity-100"
     >
       {/* Tiny live equalizer — the "this is playing right now" signal */}
       <span className="vk-eq flex h-3.5 shrink-0 items-end gap-[2px]" aria-hidden>
