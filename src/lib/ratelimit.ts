@@ -11,8 +11,10 @@ export async function rateLimit(
 ): Promise<{ ok: boolean; remaining: number }> {
   if (!hasRedis) return { ok: true, remaining: limit };
   const key = `vk:rl:${bucket}:${id}`;
-  const n = await redis.incr(key);
-  if (n === 1) await redis.expire(key, windowSec);
+  // INCR + TTL in one round trip; the "NX" expire heals a window that lost its
+  // TTL (crash between incr and expire) instead of blocking the bucket forever.
+  const [n, ttl] = (await redis.pipeline().incr(key).ttl(key).exec()) as [number, number];
+  if (ttl < 0) await redis.expire(key, windowSec);
   return { ok: n <= limit, remaining: Math.max(0, limit - n) };
 }
 

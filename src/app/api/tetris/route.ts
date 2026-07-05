@@ -19,7 +19,7 @@ function clamp(n: unknown, max: number): number {
 // so a tab can't hammer the journey with fake games.
 export async function POST(req: NextRequest) {
   const rl = await rateLimit("tetris", clientIp(req.headers), 30, 60);
-  if (!rl.ok) return NextResponse.json({ ok: false }, { status: 429 });
+  if (!rl.ok) return NextResponse.json({ error: "rate", message: "Too many games logged — take a breath." }, { status: 429 });
 
   let body: { userId?: string; name?: string; provider?: string; score?: number; lines?: number };
   try {

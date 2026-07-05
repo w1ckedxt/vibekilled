@@ -3,36 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { provider } from "@/lib/providers";
 import { flagEmoji } from "@/lib/geo";
-
-interface AdminEvent {
-  id: string;
-  type: "land" | "kill" | "good4u" | "sympathy" | "handshake" | "resurrection" | "tetris";
-  name?: string;
-  provider?: string;
-  country?: string;
-  actorCountry?: string;
-  text?: string;
-  at: number;
-}
+import { timeAgo } from "@/lib/time";
+import type { AdminEvent, AdminStats } from "@/lib/types";
 
 // Reactions carry a giver → receiver country pair; everything else is single-country.
 const GIVES: ReadonlySet<AdminEvent["type"]> = new Set(["good4u", "sympathy", "handshake"]);
-
-interface AdminStats {
-  online: number;
-  liveInChat: number;
-  totalUsers: number;
-  kills: number;
-  resurrections: number;
-  active: number;
-  providers: Record<string, number>;
-  countries: Record<string, number>;
-  days: Record<string, number>;
-  leaderboard: { rank: number; name: string; score: number; good4u: number; sympathy: number; tetris: number }[];
-  events: AdminEvent[];
-  tetrisPlays: number;
-  tetrisHigh: number;
-}
 
 const EVENT_META: Record<AdminEvent["type"], { icon: string; label: string; color: string }> = {
   land: { icon: "🛬", label: "landed on the page", color: "text-white/50" },
@@ -160,7 +135,7 @@ export default function AdminPage() {
         {/* Top metrics */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-4">
           <Metric label="👀 online now" value={data?.online ?? 0} color="text-emerald-400" />
-          <Metric label="🔥 around the fire" value={data?.liveInChat ?? 0} color="text-ember" />
+          <Metric label="🔥 around the fire" value={data?.campfire ?? 0} color="text-ember" />
           <Metric label="👥 total devs" value={data?.totalUsers ?? 0} color="text-electric" />
           <Metric label="☠ kills" value={data?.kills ?? 0} color="text-coral" />
           <Metric label="⏳ down now" value={data?.active ?? 0} color="text-ember" />
@@ -291,10 +266,4 @@ function Empty() {
   return <p className="py-3 text-center text-sm text-white/30">No data yet.</p>;
 }
 
-function rel(at: number): string {
-  const s = Math.max(0, Math.floor((Date.now() - at) / 1000));
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m`;
-  return `${Math.floor(m / 60)}h`;
-}
+const rel = (at: number) => timeAgo(at, Date.now());

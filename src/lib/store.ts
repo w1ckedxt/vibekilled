@@ -1,6 +1,6 @@
 import { nanoid } from "nanoid";
 import { redis, hasRedis } from "./redis";
-import type { AdminEvent, FeedEvent, FeedEventType, GlobalStats, LastKill, Pin, ProviderId } from "./types";
+import type { AdminEvent, AdminStats, FeedEvent, FeedEventType, GlobalStats, LastKill, LeaderRow, Pin, ProviderId, UserStats } from "./types";
 import { achievementForCount, type Achievement } from "./achievements";
 import { nearbyPoint, obfuscate, placeLabel } from "./geo";
 import { devName } from "./names";
@@ -28,6 +28,8 @@ import {
 // ── Keys ────────────────────────────────────────────────────────────────────
 const K = {
   pin: (id: string) => `vk:pin:${id}`,
+  rezClaim: (id: string) => `vk:pin:${id}:rez`, // NX claim: one poller celebrates a resurrection
+  seen: (uid: string) => `vk:seen:${uid}`, // short-TTL "recently landed" marker (dedupes admin land events)
   index: "vk:pins", // zset: member=id, score=expireAt(ms)
   ambientIndex: "vk:ambient", // zset of global ambient (faked) pin ids -> expireAt(ms)
   ambientLock: "vk:ambient:lock", // single-reconciler throttle (global floor)
@@ -45,7 +47,7 @@ const K = {
   statCountries: "vk:stat:countries", // hash cc -> count
   statDays: "vk:stat:days", // hash YYYY-MM-DD -> count
   presence: "vk:presence", // zset sessionId -> last-seen ms
-  chatPresence: "vk:chatpresence", // zset userId -> last-seen ms (around the campfire)
+  campfire: "vk:chatpresence", // zset userId -> last-seen ms (around the campfire; legacy key name, live data)
   events: "vk:events", // list of JSON AdminEvent (admin journey feed)
   lbScore: "vk:lb:score", // zset userId -> good4u + sympathy (all-time)
   lbName: "vk:lb:name", // hash userId -> latest alias
@@ -55,7 +57,7 @@ const K = {
   giveGood: "vk:give:good4u", // hash userId -> good4u given
   giveSymp: "vk:give:sympathy", // hash userId -> sympathy given
   giveShake: "vk:give:handshake", // hash userId -> handshakes given
-  comments: "vk:give:comments", // hash userId -> messages posted (last words + chat)
+  comments: "vk:give:comments", // hash userId -> last words posted
   downMin: "vk:user:downmin", // hash userId -> total recovery minutes logged
   streak: "vk:user:streak", // hash userId -> current daily streak
   lastDay: "vk:user:lastday", // hash userId -> last active YYYY-MM-DD
@@ -100,6 +102,20 @@ async function pushFeed(ev: Omit<FeedEvent, "id">): Promise<void> {
   await redis.ltrim(K.feed, 0, FEED_MAX - 1);
 }
 
+function parseJson<T>(s: string): T | null {
+  try {
+    return JSON.parse(s) as T;
+  } catch {
+    return null;
+  }
+}
+
+/** Read a capped list of JSON rows (Upstash may hand back strings or objects). */
+async function readJsonList<T>(key: string, max: number): Promise<T[]> {
+  const raw = (await redis.lrange<string | T>(key, 0, max - 1)) ?? [];
+  return raw.map((r) => (typeof r === "string" ? parseJson<T>(r) : r)).filter((x): x is T => Boolean(x));
+}
+
 // ── Anti-abuse: one active pin per user ───────────────────────────────────────
 export async function getUserActivePin(userId: string): Promise<string | null> {
   if (!hasRedis) return null;
@@ -141,6 +157,18 @@ export async function createPin(input: CreatePinInput): Promise<CreatePinResult>
   const recoverAt = now + input.recoveryMinutes * 60 * 1000;
   const expireAt = recoverAt + GRACE_MS;
 
+  // Claim the "one active wall per user" lock FIRST, atomically (NX). The route's
+  // friendly pre-check can race two simultaneous drops; only one wins here, so we
+  // never mint two live pins (or double stats) for the same user. Dev mode keeps
+  // the plain overwrite so repeated test drops stay possible.
+  const devMode = process.env.VIBEKILLED_DEV === "1";
+  const locked = devMode
+    ? await redis.set(K.userLock(input.userId), id, { px: recoverAt - now })
+    : await redis.set(K.userLock(input.userId), id, { px: recoverAt - now, nx: true });
+  if (!locked) {
+    throw Object.assign(new Error("You already have an active wall."), { code: "ACTIVE" });
+  }
+
   const pin: Pin = {
     id,
     provider: input.provider,
@@ -168,9 +196,6 @@ export async function createPin(input: CreatePinInput): Promise<CreatePinResult>
   await redis.hset(K.lbName, { [input.userId]: input.name });
   await redis.expire(K.pin(id), Math.ceil((expireAt - now) / 1000));
   await redis.zadd(K.index, { score: expireAt, member: id });
-
-  // Anti-abuse lock: cannot drop a new pin until your own timer runs out.
-  await redis.set(K.userLock(input.userId), id, { px: recoverAt - now });
 
   const killCount = await redis.incr(K.userCount(input.userId));
   const seq = await redis.incr(K.kills); // global running kill number → "Dev Down #N"
@@ -240,34 +265,80 @@ export async function listPins(): Promise<Pin[]> {
   );
 
   const pins: Pin[] = [];
+  const flips: ResurrectionFlip[] = [];
   for (const row of rows) {
     const pin = toPin(row);
     if (!pin) continue;
     const owner = row?.ownerId ? String(row.ownerId) : undefined;
-    const isAmbient = Number(row?.ambient ?? 0) === 1;
     pin.online = owner ? present.has(owner) : false;
-    // Lazy resurrection: celebrate the moment the timer crosses zero, and gift
-    // an automatic Good4U so the comeback never goes uncelebrated.
+    // Lazy resurrection: the timer crossed zero since the last look. Reflect it
+    // in this response immediately; the celebration side effects run below.
     if (!pin.resurrected && pin.recoverAt <= now) {
       pin.resurrected = true;
       pin.good4u += 1;
-      await redis.hset(K.pin(pin.id), { resurrected: 1 });
-      await redis.hincrby(K.pin(pin.id), "good4u", 1);
-      // Ambient (faked) pins are visual only: fireworks + an occasional feed
-      // event, but never the real counters, cooldown, or admin journey.
-      if (!isAmbient) {
-        await redis.incr(K.resurrections);
-        // 3h cooldown: no claiming a fresh wall right after coming back.
-        if (owner) await redis.set(K.cooldown(owner), 1, { ex: COOLDOWN_SEC });
-        await adminLog({ type: "resurrection", name: pin.name, provider: pin.provider });
-      }
-      if (!isAmbient || Math.random() < AMBIENT_RESURRECT_FEED_P) {
-        await pushFeed({ type: "resurrection", name: pin.name, provider: pin.provider, place: "", at: now, pinId: pin.id });
-      }
+      flips.push({ pin, owner, ambient: Number(row?.ambient ?? 0) === 1 });
     }
     pins.push(pin);
   }
+  await celebrateResurrections(flips, now);
   return pins;
+}
+
+interface ResurrectionFlip {
+  pin: Pin;
+  owner?: string;
+  ambient: boolean;
+}
+
+// A quiet spell can leave a big backlog of crossed timers that all flip on the
+// next poll; never let that flood the feed with identical "just revived" lines.
+const AMBIENT_REZ_FEED_CAP = 3;
+
+/** Persist + celebrate freshly-crossed resurrections. A per-pin NX claim makes
+ *  exactly ONE concurrent poller the celebrant (no double counters, cooldowns,
+ *  or feed lines), the hash writes ride one pipeline, and every feed event is
+ *  stamped with the pin's ACTUAL recovery moment — a backlog reads as history
+ *  ("23m ago", "8m ago"), not as a fake burst of simultaneous revivals. */
+async function celebrateResurrections(flips: ResurrectionFlip[], now: number): Promise<void> {
+  if (!flips.length) return;
+
+  const claims = redis.pipeline();
+  for (const f of flips) claims.set(K.rezClaim(f.pin.id), 1, { nx: true, ex: Math.ceil(GRACE_MS / 1000) });
+  const won = (await claims.exec()) as Array<"OK" | null>;
+  const mine = flips.filter((_, i) => Boolean(won[i]));
+  if (!mine.length) return;
+
+  const pipe = redis.pipeline();
+  for (const f of mine) {
+    pipe.hset(K.pin(f.pin.id), { resurrected: 1 });
+    // Gift an automatic Good4U so the comeback never goes uncelebrated.
+    pipe.hincrby(K.pin(f.pin.id), "good4u", 1);
+  }
+  await pipe.exec();
+
+  let ambientFeedBudget = AMBIENT_REZ_FEED_CAP;
+  for (const f of mine) {
+    // Ambient (faked) pins are visual only: fireworks + an occasional feed
+    // event, but never the real counters, cooldown, or admin journey.
+    if (!f.ambient) {
+      await redis.incr(K.resurrections);
+      // 3h cooldown: no claiming a fresh wall right after coming back.
+      if (f.owner) await redis.set(K.cooldown(f.owner), 1, { ex: COOLDOWN_SEC });
+      await adminLog({ type: "resurrection", name: f.pin.name, provider: f.pin.provider });
+    }
+    const wantsFeed = !f.ambient || (ambientFeedBudget > 0 && Math.random() < AMBIENT_RESURRECT_FEED_P);
+    if (!wantsFeed) continue;
+    if (f.ambient) ambientFeedBudget -= 1;
+    await pushFeed({
+      type: "resurrection",
+      name: f.pin.name,
+      provider: f.pin.provider,
+      place: "",
+      at: Math.min(f.pin.recoverAt, now),
+      pinId: f.pin.id,
+      country: f.pin.country,
+    });
+  }
 }
 
 export async function getPin(id: string): Promise<Pin | null> {
@@ -448,25 +519,29 @@ export async function react(
   if (!hasRedis) return null;
   const spec = FIELD[action];
   if (!spec) return null;
-  const exists = await redis.exists(K.pin(id));
+  // One round trip for existence + the metadata every branch below needs.
+  const [exists, meta] = (await redis
+    .pipeline()
+    .exists(K.pin(id))
+    .hmget(K.pin(id), "ownerId", "ambient")
+    .exec()) as [number, Record<string, string> | null];
   if (!exists) return null;
+  const ownerId = meta?.ownerId ? String(meta.ownerId) : undefined;
+  const ambient = Number(meta?.ambient ?? 0) === 1;
 
   // No reacting to your own pin — you can't cheer/sympathize/"I hear you" yourself.
   // (views are fine; they're anonymous and never hit the feed.)
-  if (reactorId && action !== "view") {
-    const owner = await redis.hget<string>(K.pin(id), "ownerId");
-    if (owner && owner === reactorId) return await getPin(id);
+  if (reactorId && action !== "view" && ownerId && ownerId === reactorId) {
+    return await getPin(id);
   }
 
   await redis.hincrby(K.pin(id), spec.field, 1);
 
   // Feed the all-time leaderboard: good4u + sympathy build a user's vibe score.
-  if (action === "good4u" || action === "sympathy") {
-    const ownerId = await redis.hget<string>(K.pin(id), "ownerId");
-    if (ownerId) {
-      await redis.zincrby(K.lbScore, 1, ownerId);
-      await redis.hincrby(action === "good4u" ? K.lbGood : K.lbSymp, ownerId, 1);
-    }
+  // Ambient pins have no owner, so faked devs can never climb the board.
+  if ((action === "good4u" || action === "sympathy") && ownerId) {
+    await redis.zincrby(K.lbScore, 1, ownerId);
+    await redis.hincrby(action === "good4u" ? K.lbGood : K.lbSymp, ownerId, 1);
   }
 
   // Track what the reactor GAVE (for action-based medals).
@@ -487,7 +562,11 @@ export async function react(
       country: pin.country,
       actorCountry,
     });
-    await adminLog({ type: action as AdminEvent["type"], name: pin.name, provider: pin.provider, country: pin.country, actorCountry });
+    // The admin journey stays REAL: reactions aimed at faked (ambient) devs
+    // still feel alive in the public feed, but never pollute the true story.
+    if (!ambient) {
+      await adminLog({ type: action as AdminEvent["type"], name: pin.name, provider: pin.provider, country: pin.country, actorCountry });
+    }
   }
   return pin;
 }
@@ -495,40 +574,31 @@ export async function react(
 // ── Feed + stats ──────────────────────────────────────────────────────────────
 export async function getFeed(): Promise<FeedEvent[]> {
   if (!hasRedis) return [];
-  const raw = (await redis.lrange<string | FeedEvent>(K.feed, 0, FEED_MAX - 1)) ?? [];
-  return raw
-    .map((r) => (typeof r === "string" ? safeParse(r) : r))
-    .filter((x): x is FeedEvent => Boolean(x));
+  return readJsonList<FeedEvent>(K.feed, FEED_MAX);
 }
 
 // PUBLIC stats — intentionally counts ambient (seeded) pins in `active` so the
 // homepage never feels empty. For the real, ambient-free number see realActive().
 export async function getStats(): Promise<GlobalStats> {
   if (!hasRedis) return { kills: 0, resurrections: 0, active: 0 };
+  const now = Date.now();
   const [kills, resurrections, active, last] = await Promise.all([
     redis.get<number>(K.kills),
     redis.get<number>(K.resurrections),
-    redis.zcard(K.index),
+    // Score >= now means "still down" — never count expired-but-untrimmed rows.
+    redis.zcount(K.index, now, "+inf"),
     redis.get<LastKill | string>(K.lastKill),
   ]);
   // Upstash may return the value already parsed or as a raw JSON string —
   // tolerate both so the live map signal survives either client config.
   let lastKill: LastKill | null = null;
-  if (last) lastKill = typeof last === "string" ? (safeJsonObj<LastKill>(last)) : last;
+  if (last) lastKill = typeof last === "string" ? parseJson<LastKill>(last) : last;
   return {
     kills: Number(kills ?? 0),
     resurrections: Number(resurrections ?? 0),
     active: Number(active ?? 0),
     lastKill,
   };
-}
-
-function safeJsonObj<T>(s: string): T | null {
-  try {
-    return JSON.parse(s) as T;
-  } catch {
-    return null;
-  }
 }
 
 // REAL "down now" — the global index mixes in ambient (seeded) pins, so subtract
@@ -545,29 +615,37 @@ export async function realActive(): Promise<number> {
   return Math.max(0, Number(total ?? 0) - Number(ambient ?? 0) - Number(local ?? 0));
 }
 
-function safeParse(s: string): FeedEvent | null {
-  try {
-    return JSON.parse(s) as FeedEvent;
-  } catch {
-    return null;
-  }
+// ── Presence (one zset heartbeat pattern, two audiences) ─────────────────────
+// `K.presence` = every open tab ("online now"); `K.campfire` = down devs on
+// their own card ("around the fire"). Same mechanics, different membership.
+
+/** Touch a presence zset and return the live count, in one round trip. */
+async function touchPresence(key: string, member: string): Promise<number> {
+  const now = Date.now();
+  const res = (await redis
+    .pipeline()
+    .zadd(key, { score: now, member })
+    .zremrangebyscore(key, 0, now - PRESENCE_TTL_MS)
+    .zcard(key)
+    .exec()) as [unknown, unknown, number];
+  return Number(res[2] ?? 0);
 }
 
-// ── Campfire presence ("X around the fire" = real humans behind the wall) ─────
+/** Live count of a presence zset (prunes stale members first). */
+async function countPresence(key: string): Promise<number> {
+  const res = (await redis
+    .pipeline()
+    .zremrangebyscore(key, 0, Date.now() - PRESENCE_TTL_MS)
+    .zcard(key)
+    .exec()) as [unknown, number];
+  return Number(res[1] ?? 0);
+}
+
 /** Register/refresh campfire presence; returns how many real humans are around
- *  the fire right now. Powers the live count on your card — no chat involved. */
+ *  the fire right now. Powers the live count on your card. */
 export async function joinCampfire(userId: string): Promise<number> {
   if (!hasRedis) return 0;
-  const now = Date.now();
-  await redis.zadd(K.chatPresence, { score: now, member: userId });
-  await redis.zremrangebyscore(K.chatPresence, 0, now - PRESENCE_TTL_MS);
-  return Number((await redis.zcard(K.chatPresence)) ?? 0);
-}
-
-export async function chatLiveCount(): Promise<number> {
-  if (!hasRedis) return 0;
-  await redis.zremrangebyscore(K.chatPresence, 0, Date.now() - PRESENCE_TTL_MS);
-  return Number((await redis.zcard(K.chatPresence)) ?? 0);
+  return touchPresence(K.campfire, userId);
 }
 
 // ── Campfire Tetris (kill time behind the wall) ───────────────────────────────
@@ -613,50 +691,28 @@ export async function adminLog(ev: Omit<AdminEvent, "id" | "at">): Promise<void>
 
 export async function getEvents(): Promise<AdminEvent[]> {
   if (!hasRedis) return [];
-  const raw = (await redis.lrange<string | AdminEvent>(K.events, 0, EVENTS_MAX - 1)) ?? [];
-  return raw
-    .map((r) => {
-      if (typeof r !== "string") return r;
-      try {
-        return JSON.parse(r) as AdminEvent;
-      } catch {
-        return null;
-      }
-    })
-    .filter((x): x is AdminEvent => Boolean(x));
+  return readJsonList<AdminEvent>(K.events, EVENTS_MAX);
 }
 
-// ── Presence ("online now") ───────────────────────────────────────────────────
-export async function heartbeat(sessionId: string, country?: string): Promise<number> {
+// "New landing" memory. The presence zset forgets people after a minute, so on
+// its own every idle return would re-log a land event; this marker dedupes it.
+const SEEN_TTL_SEC = 6 * 60 * 60;
+
+/** Viewer heartbeat: refreshes "online now" presence; the userId doubles as the
+ *  member so pin cards can show their owner's online badge. */
+export async function heartbeat(userId: string, country?: string): Promise<number> {
   if (!hasRedis) return 0;
-  const now = Date.now();
-  const existed = await redis.zscore(K.presence, sessionId);
-  await redis.zadd(K.presence, { score: now, member: sessionId });
-  await redis.zremrangebyscore(K.presence, 0, now - PRESENCE_TTL_MS);
-  // First time we see this session → a "landed on the page" journey event.
-  if (existed === null || existed === undefined) {
-    await adminLog({ type: "land", country });
-  }
-  return Number((await redis.zcard(K.presence)) ?? 0);
+  const fresh = await redis.set(K.seen(userId), 1, { nx: true, ex: SEEN_TTL_SEC });
+  if (fresh) await adminLog({ type: "land", country });
+  return touchPresence(K.presence, userId);
 }
 
 export async function onlineCount(): Promise<number> {
   if (!hasRedis) return 0;
-  await redis.zremrangebyscore(K.presence, 0, Date.now() - PRESENCE_TTL_MS);
-  return Number((await redis.zcard(K.presence)) ?? 0);
+  return countPresence(K.presence);
 }
 
 // ── Leaderboard (the "Vibe King") ─────────────────────────────────────────────
-export interface LeaderRow {
-  rank: number;
-  name: string;
-  score: number;
-  good4u: number;
-  sympathy: number;
-  /** Personal best Campfire Tetris score (0 if they've never played). */
-  tetris: number;
-}
-
 export async function getLeaderboard(limit = 10): Promise<LeaderRow[]> {
   if (!hasRedis) return [];
   // Top scorers with their scores.
@@ -688,20 +744,6 @@ export async function getLeaderboard(limit = 10): Promise<LeaderRow[]> {
 }
 
 // ── Personal all-time stats (the "You" tab) ───────────────────────────────────
-export interface UserStats {
-  kills: number;
-  good4u: number; // received
-  sympathy: number; // received
-  score: number;
-  rank: number | null;
-  gaveGood4u: number;
-  gaveSympathy: number;
-  gaveHandshake: number;
-  comments: number;
-  downMinutes: number;
-  streak: number;
-}
-
 const ZERO_STATS: UserStats = {
   kills: 0, good4u: 0, sympathy: 0, score: 0, rank: null,
   gaveGood4u: 0, gaveSympathy: 0, gaveHandshake: 0, comments: 0, downMinutes: 0, streak: 0,
@@ -739,22 +781,6 @@ export async function getUserStats(userId: string): Promise<UserStats> {
 }
 
 // ── Admin dashboard ───────────────────────────────────────────────────────────
-export interface AdminStats {
-  online: number;
-  liveInChat: number;
-  totalUsers: number;
-  kills: number;
-  resurrections: number;
-  active: number;
-  providers: Record<string, number>;
-  countries: Record<string, number>;
-  days: Record<string, number>;
-  leaderboard: LeaderRow[];
-  events: AdminEvent[];
-  tetrisPlays: number;
-  tetrisHigh: number;
-}
-
 function toNumMap(h: Record<string, unknown> | null): Record<string, number> {
   const out: Record<string, number> = {};
   for (const [k, v] of Object.entries(h ?? {})) out[k] = Number(v);
@@ -763,11 +789,11 @@ function toNumMap(h: Record<string, unknown> | null): Record<string, number> {
 
 export async function getAdminStats(): Promise<AdminStats> {
   if (!hasRedis) {
-    return { online: 0, liveInChat: 0, totalUsers: 0, kills: 0, resurrections: 0, active: 0, providers: {}, countries: {}, days: {}, leaderboard: [], events: [], tetrisPlays: 0, tetrisHigh: 0 };
+    return { online: 0, campfire: 0, totalUsers: 0, kills: 0, resurrections: 0, active: 0, providers: {}, countries: {}, days: {}, leaderboard: [], events: [], tetrisPlays: 0, tetrisHigh: 0 };
   }
-  const [online, liveInChat, totalUsers, base, downReal, providers, countries, days, leaderboard, events, tetrisPlays, tetrisHigh] = await Promise.all([
+  const [online, campfire, totalUsers, base, downReal, providers, countries, days, leaderboard, events, tetrisPlays, tetrisHigh] = await Promise.all([
     onlineCount(),
-    chatLiveCount(),
+    countPresence(K.campfire),
     redis.scard(K.users),
     getStats(),
     realActive(),
@@ -781,7 +807,7 @@ export async function getAdminStats(): Promise<AdminStats> {
   ]);
   return {
     online,
-    liveInChat,
+    campfire,
     totalUsers: Number(totalUsers ?? 0),
     kills: base.kills,
     resurrections: base.resurrections,

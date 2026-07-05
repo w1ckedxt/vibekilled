@@ -124,8 +124,17 @@ export async function POST(req: NextRequest) {
     const result = await createPin({ userId, provider, lat, lng, recoveryMinutes, name, message, place, country });
     return NextResponse.json(result, { status: 201 });
   } catch (e) {
-    if ((e as { code?: string }).code === "NO_DB") {
+    const code = (e as { code?: string }).code;
+    if (code === "NO_DB") {
       return NextResponse.json({ error: "Database not configured yet. Link Upstash Redis on Vercel." }, { status: 503 });
+    }
+    // Two drops raced past the friendly pre-check above; the atomic lock in
+    // createPin let exactly one through — this is the loser.
+    if (code === "ACTIVE") {
+      return NextResponse.json(
+        { error: "active", message: "You're still down. Wait for your own resurrection before logging another.", pinId: await getUserActivePin(userId) },
+        { status: 409 },
+      );
     }
     throw e;
   }

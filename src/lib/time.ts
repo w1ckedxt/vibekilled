@@ -11,14 +11,15 @@ export function formatCountdown(ms: number): string {
   return `${pad(sec)}s`;
 }
 
-/** Compact "time left" for the campfire roster, e.g. "1h 12m left" / "8m left"
- *  / "<1m left". Returns "" once the timer has run out (author has resurfaced). */
-export function formatLeft(ms: number): string {
-  if (ms <= 0) return "";
-  const m = Math.floor(ms / 60000);
-  if (m >= 60) return `${Math.floor(m / 60)}h ${m % 60}m left`;
-  if (m >= 1) return `${m}m left`;
-  return "<1m left";
+/** Human duration from minutes, e.g. "2h 15m" / "45m". Fallback for unknown. */
+export function durLabel(minutes?: number): string {
+  if (!minutes) return "a while";
+  if (minutes >= 60) {
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    return m ? `${h}h ${m}m` : `${h}h`;
+  }
+  return `${minutes}m`;
 }
 
 /** Short relative label like "2m ago" / "just now". */

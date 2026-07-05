@@ -67,8 +67,8 @@ export const ACHIEVEMENTS: Achievement[] = [
 
   // ── Comments: speaking up ──
   { id: "first-words", metric: "comments", threshold: 1, title: "First Words", blurb: "You left a message. The void heard you.", emoji: "💬" },
-  { id: "chatterbox", metric: "comments", threshold: 10, title: "Chatterbox", blurb: "Ten messages around the campfire.", emoji: "🗣️" },
-  { id: "bard-of-the-wall", metric: "comments", threshold: 50, title: "Bard of the Wall", blurb: "Fifty messages. Poet of the penalty box.", emoji: "🎤" },
+  { id: "chatterbox", metric: "comments", threshold: 10, title: "Chatterbox", blurb: "Ten last words left on the wall.", emoji: "🗣️" },
+  { id: "bard-of-the-wall", metric: "comments", threshold: 50, title: "Bard of the Wall", blurb: "Fifty last words. Poet of the penalty box.", emoji: "🎤" },
 
   // ── Streaks: consistency (or chronic suffering) ──
   { id: "two-day-streak", metric: "streak", threshold: 2, title: "Here We Go Again", blurb: "Two days in a row. The wall remembers you.", emoji: "📅" },

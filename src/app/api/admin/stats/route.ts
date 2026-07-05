@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
   }
   // Throttle auth attempts to blunt brute-forcing.
   const rl = await rateLimit("admin", clientIp(req.headers), 30, 60);
-  if (!rl.ok) return NextResponse.json({ error: "Too many attempts" }, { status: 429 });
+  if (!rl.ok) return NextResponse.json({ error: "rate", message: "Too many attempts" }, { status: 429 });
 
   if (!checkAdmin(req.headers)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

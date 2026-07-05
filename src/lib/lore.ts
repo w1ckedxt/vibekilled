@@ -2,11 +2,7 @@
 // diagnosis/eulogy/quest for a given pin (no storage needed). Plus a rotating,
 // stats-driven "patch notes for the wall" ticker. Pure dev-burnout comedy. 💀🌱
 
-function hash(s: string): number {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
-  return Math.abs(h);
-}
+import { hashString as hash } from "./hash";
 
 const DIAGNOSES = [
   "Acute Tokenemia",

@@ -25,7 +25,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
 
   // Throttle reactions per IP (spam guard).
   const rl = await rateLimit("react", clientIp(req.headers), 200, 60);
-  if (!rl.ok) return NextResponse.json({ error: "rate" }, { status: 429 });
+  if (!rl.ok) return NextResponse.json({ error: "rate", message: "Easy on the love — try again in a minute." }, { status: 429 });
 
   // Coarse country of whoever reacted → lets the feed read "🇳🇱 → 🇧🇷".
   const actorCountry = req.headers.get("x-vercel-ip-country") ?? undefined;

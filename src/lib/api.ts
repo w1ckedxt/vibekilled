@@ -1,6 +1,6 @@
 "use client";
 
-import type { FeedEvent, GlobalStats, Pin, ProviderId } from "./types";
+import type { FeedEvent, GlobalStats, LeaderRow, Pin, ProviderId, UserStats } from "./types";
 import type { Achievement } from "./achievements";
 import { getUserId } from "./identity";
 
@@ -72,37 +72,17 @@ export async function createPin(payload: CreatePayload): Promise<CreateResponse>
   );
 }
 
-export interface LeaderRow {
-  rank: number;
-  name: string;
-  score: number;
-  good4u: number;
-  sympathy: number;
-  /** Personal best Campfire Tetris score (0 if never played). */
-  tetris: number;
-}
+export type { LeaderRow } from "./types";
 
 export async function fetchLeaderboard(): Promise<LeaderRow[]> {
   return (await jsonOrThrow<{ leaderboard: LeaderRow[] }>(await fetch("/api/leaderboard", { cache: "no-store" }))).leaderboard;
 }
 
-export interface MeStats {
-  kills: number;
-  good4u: number;
-  sympathy: number;
-  score: number;
-  rank: number | null;
-  gaveGood4u: number;
-  gaveSympathy: number;
-  gaveHandshake: number;
-  comments: number;
-  downMinutes: number;
-  streak: number;
-}
+export type MeStats = UserStats;
 
 export async function joinCampfire(userId: string): Promise<number> {
   try {
-    const res = await fetch("/api/chat/join", {
+    const res = await fetch("/api/campfire", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ userId }),
@@ -137,12 +117,12 @@ export async function fetchMe(userId: string): Promise<MeStats> {
   return jsonOrThrow<MeStats>(await fetch(`/api/me?userId=${encodeURIComponent(userId)}`, { cache: "no-store" }));
 }
 
-export async function sendHeartbeat(sessionId: string): Promise<number> {
+export async function sendHeartbeat(userId: string): Promise<number> {
   try {
     const res = await fetch("/api/presence", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessionId }),
+      body: JSON.stringify({ userId }),
     });
     return (await res.json()).online ?? 0;
   } catch {

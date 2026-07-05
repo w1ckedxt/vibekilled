@@ -82,6 +82,32 @@ export interface GlobalStats {
   lastKill?: LastKill | null;
 }
 
+/** One row of the Vibe Kings leaderboard. Shared by store (server) and api (client). */
+export interface LeaderRow {
+  rank: number;
+  name: string;
+  score: number;
+  good4u: number;
+  sympathy: number;
+  /** Personal best Campfire Tetris score (0 if they've never played). */
+  tetris: number;
+}
+
+/** A user's all-time personal stats (drives medals + the "you" panel). */
+export interface UserStats {
+  kills: number;
+  good4u: number; // received
+  sympathy: number; // received
+  score: number;
+  rank: number | null;
+  gaveGood4u: number;
+  gaveSympathy: number;
+  gaveHandshake: number;
+  comments: number;
+  downMinutes: number;
+  streak: number;
+}
+
 export type AdminEventType =
   | "land"
   | "kill"
@@ -102,4 +128,22 @@ export interface AdminEvent {
   actorCountry?: string;
   text?: string;
   at: number;
+}
+
+/** Everything the /admin dashboard shows. Shared by store (server) and the page. */
+export interface AdminStats {
+  online: number;
+  /** Down devs currently on their own card ("around the fire"). */
+  campfire: number;
+  totalUsers: number;
+  kills: number;
+  resurrections: number;
+  active: number;
+  providers: Record<string, number>;
+  countries: Record<string, number>;
+  days: Record<string, number>;
+  leaderboard: LeaderRow[];
+  events: AdminEvent[];
+  tetrisPlays: number;
+  tetrisHigh: number;
 }

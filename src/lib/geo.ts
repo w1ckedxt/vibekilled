@@ -2,6 +2,8 @@
 // coordinate is jittered and rounded, and we only ever label places coarsely
 // (country-level). This is an estimation, by design.
 
+import { hashString } from "./hash";
+
 /** ~ up to this many km of random jitter added to every coordinate. */
 const JITTER_KM = 12;
 /** Round to ~1.1km grid so two nearby people can't be triangulated. */
@@ -94,14 +96,7 @@ const HUBS: Array<[number, number]> = [
  * teleporting between drops. Keeps pins on land.
  */
 export function hubForSeed(seed?: string): { lat: number; lng: number } {
-  let idx: number;
-  if (seed) {
-    let h = 0;
-    for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) | 0;
-    idx = Math.abs(h) % HUBS.length;
-  } else {
-    idx = Math.floor(Math.random() * HUBS.length);
-  }
+  const idx = seed ? hashString(seed) % HUBS.length : Math.floor(Math.random() * HUBS.length);
   const [lat, lng] = HUBS[idx];
   return { lat, lng };
 }

@@ -3,6 +3,7 @@
 // All user state lives in localStorage — no accounts, privacy by default.
 
 import { devName } from "./names";
+import { hashString } from "./hash";
 
 const KEYS = {
   userId: "vk:userId",
@@ -39,11 +40,7 @@ function writeCookie(name: string, value: string) {
 
 /** Stable seed from the (durable) id so the default alias is reproducible —
  *  wipe the name store and the SAME name comes back instead of a random one. */
-function seedFromId(id: string): number {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
-  return Math.abs(h);
-}
+const seedFromId = hashString;
 
 /** True exactly once per device — the first time it's ever called. Used so a
  *  brand-new visitor seeds nearby ambient devs, but refreshes never re-spawn. */
