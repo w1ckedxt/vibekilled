@@ -12,7 +12,7 @@ const METRIC_LABEL: Record<Metric, string> = {
   gaveGood4u: "Good4U given",
   gaveSympathy: "sympathy given",
   gaveHandshake: "handshakes given",
-  comments: "messages posted",
+  comments: "last words left",
   downMinutes: "minutes down",
   streak: "day streak",
 };
@@ -25,7 +25,7 @@ interface Tip {
   y: number;
 }
 
-export function MedalsPanel({ userId }: { userId: string | null }) {
+export function MedalsPanel({ userId, className = "" }: { userId: string | null; className?: string }) {
   const { data: me } = useMe(userId);
   const [tip, setTip] = useState<Tip | null>(null);
 
@@ -61,7 +61,7 @@ export function MedalsPanel({ userId }: { userId: string | null }) {
   }
 
   return (
-    <div className="glass pointer-events-auto flex max-h-[60vh] flex-col rounded-2xl sm:max-h-[64vh]">
+    <div className={`glass pointer-events-auto flex max-h-[60vh] flex-col rounded-2xl sm:max-h-[64vh] ${className}`}>
       <div className="flex items-center gap-2 border-b border-white/10 px-4 py-3">
         <span className="text-base leading-none">🏅</span>
         <span className="text-sm font-bold uppercase tracking-wide text-white/75">Your Medals</span>
@@ -96,7 +96,7 @@ export function MedalsPanel({ userId }: { userId: string | null }) {
               onMouseLeave={() => setTip(null)}
               onClick={(e) => show(a, e)}
               className={`flex items-center gap-2 rounded-xl border p-2.5 text-left transition ${
-                got ? "border-ember/40 bg-ember/10 hover:bg-ember/15" : "border-white/8 bg-white/[0.02] hover:bg-white/[0.05]"
+                got ? "border-ember/40 bg-ember/10 hover:bg-ember/15" : "border-white/10 bg-white/[0.02] hover:bg-white/[0.05]"
               }`}
             >
               <span className={`text-xl leading-none ${got ? "" : "opacity-40 grayscale"}`}>{got ? a.emoji : "🔒"}</span>

@@ -4,12 +4,12 @@ import { useLeaderboard } from "@/lib/hooks";
 
 const MEDAL = ["🥇", "🥈", "🥉"];
 
-export function Leaderboard() {
+export function Leaderboard({ className = "" }: { className?: string }) {
   const { data: rows } = useLeaderboard();
 
   return (
-    <div className="glass pointer-events-auto flex max-h-[40vh] flex-col rounded-2xl sm:max-h-[52vh]">
-      <div className="flex items-center gap-2 border-b border-white/8 px-4 py-2.5">
+    <div className={`glass pointer-events-auto flex max-h-[40vh] flex-col rounded-2xl sm:max-h-[52vh] ${className}`}>
+      <div className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5">
         <span className="text-sm leading-none">👑</span>
         <span className="text-[11px] font-semibold uppercase tracking-wide text-white/60">Vibe Kings</span>
         <span className="ml-auto text-[11px] uppercase tracking-wide text-white/30">most love</span>

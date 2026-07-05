@@ -12,6 +12,7 @@ import { hashString } from "@/lib/hash";
 import type { FeedEvent, Pin } from "@/lib/types";
 import type { FocusTarget } from "./MapView";
 import { FireworkIcon } from "./FireworkIcon";
+import { ProviderDot } from "./ProviderDot";
 import { WallStatus } from "./WallStatus";
 import { patchNoteFor, type PatchNote } from "@/lib/lore";
 
@@ -170,7 +171,7 @@ const FeedCard = memo(function FeedCard({
           {/* Meta line: flag · provider dot · TAG ............ time */}
           <div className="flex items-center gap-1.5">
             {flag && <span className="text-[18px] leading-none drop-shadow-md">{flag}</span>}
-            <span className="h-1.5 w-1.5 rounded-full" style={{ background: p.glow }} />
+            <ProviderDot glow={p.glow} className="h-1.5 w-1.5" glowing={false} />
             <span className="text-[10px] font-bold uppercase tracking-widest text-coral">Dev down</span>
             {mine && (
               <span className="rounded-full bg-white/10 px-1.5 py-px text-[9px] font-bold uppercase tracking-wide text-white/70">

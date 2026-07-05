@@ -4,7 +4,7 @@
 // lands — a quick "boom" accent, NOT a curtain. Your card is the star and is
 // already open underneath, so this clears out of the way immediately. Keyed on
 // `seq` so each new drop replays. Purely decorative — never blocks the map.
-export function DropFlash({ seq }: { seq: number; diagnosis?: string }) {
+export function DropFlash({ seq }: { seq: number }) {
   if (!seq) return null;
   return (
     <div key={seq} className="pointer-events-none fixed inset-x-0 top-[16%] z-[950] grid place-items-center">

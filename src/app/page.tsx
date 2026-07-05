@@ -7,7 +7,6 @@ import { usePins, usePresence, useStats } from "@/lib/hooks";
 import { addUnlocked, clearReactions, getMyPin, getName, getUserId, setMyPin, takeFirstVisit } from "@/lib/identity";
 import { createPin, fetchWhereami, type CreateResponse } from "@/lib/api";
 import { obfuscate, hubForSeed } from "@/lib/geo";
-import { diagnosis } from "@/lib/lore";
 import { toast } from "@/lib/toast";
 import { PROVIDER_LIST } from "@/lib/providers";
 import type { DropForm, Pin, ProviderId } from "@/lib/types";
@@ -28,6 +27,7 @@ import { ShareButton } from "@/components/ShareButton";
 import { StatsBar } from "@/components/StatsBar";
 import { TabBar } from "@/components/TabBar";
 import { SallyBadge } from "@/components/SallyBadge";
+import { NowPlaying } from "@/components/NowPlaying";
 import { Toaster } from "@/components/Toaster";
 
 const ALL_PROVIDERS = new Set<ProviderId>(PROVIDER_LIST.map((p) => p.id));
@@ -113,8 +113,8 @@ export default function Home() {
   // Any pin card open? On phones the hero CTA steps aside for it (they both
   // want the centre of the screen) and returns the moment the card closes.
   const [cardOpen, setCardOpen] = useState(false);
-  // Bumped on every kill so the DROPPED celebration replays (with a diagnosis).
-  const [drop, setDrop] = useState<{ seq: number; dx: string }>({ seq: 0, dx: "" });
+  // Bumped on every kill so the DROPPED celebration replays.
+  const [dropSeq, setDropSeq] = useState(0);
   // Satirical "Wall Weather" storm overlay toggle.
   const [weatherOn, setWeatherOn] = useState(false);
   const didInitFocus = useRef(false);
@@ -140,7 +140,7 @@ export default function Home() {
     };
   }, []);
 
-  const allPins = pins ?? [];
+  const allPins = useMemo(() => pins ?? [], [pins]);
   const visiblePins = useMemo(() => allPins.filter((p) => enabled.has(p.provider)), [allPins, enabled]);
   const down = Boolean(myPinId);
   const myPin = allPins.find((p) => p.id === myPinId);
@@ -151,7 +151,6 @@ export default function Home() {
     if (didInitFocus.current || !myPinId || !myPin) return;
     didInitFocus.current = true;
     focusOn({ id: myPin.id, lat: myPin.lat, lng: myPin.lng });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [myPinId, myPin]);
 
   // Arrival (no pin of your own): once pins are loaded, land right on the nearest
@@ -168,7 +167,6 @@ export default function Home() {
     const near = nearestPin(allPins, arriveLoc, myPinId);
     if (near) focusOn({ id: near.id, lat: near.lat, lng: near.lng });
     else flyToRegion(arriveLoc);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [arriveLoc, allPins, myPinId]);
 
   // Live "dev down" — when a REAL casualty arrives (ambient never sets this),
@@ -189,7 +187,6 @@ export default function Home() {
     if (myPinId || Date.now() - lk.at > 30_000) return;
     focusOn({ id: lk.id, lat: lk.lat, lng: lk.lng });
     toast({ tone: "warn", emoji: "💀", title: "A dev just went down", body: "Flying you to the fresh casualty.", ttl: 4000 });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stats?.lastKill, myPinId]);
 
   function focusOn(t: { id: string; lat: number; lng: number; snap?: boolean }) {
@@ -204,7 +201,8 @@ export default function Home() {
   function toggleProvider(id: ProviderId) {
     setEnabled((prev) => {
       const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next.size === 0 ? new Set(ALL_PROVIDERS) : next;
     });
   }
@@ -253,7 +251,7 @@ export default function Home() {
     // We're focusing right here, so the on-load auto-focus must not double-fire.
     didInitFocus.current = true;
     setMyPinId(pin.id);
-    setDrop((d) => ({ seq: d.seq + 1, dx: diagnosis(pin.id) })); // fire the DROPPED celebration
+    setDropSeq((s) => s + 1); // fire the DROPPED celebration
     focusOn({ id: pin.id, lat: pin.lat, lng: pin.lng, snap: true });
   }
 
@@ -320,7 +318,8 @@ export default function Home() {
   );
 
   function leftPanel() {
-    return leftTab === "kings" ? <Leaderboard /> : <MedalsPanel userId={userId} />;
+    const fill = "min-h-0 lg:max-h-none"; // grow into the full-height rail, scroll inside
+    return leftTab === "kings" ? <Leaderboard className={fill} /> : <MedalsPanel userId={userId} className={fill} />;
   }
   function mobilePanel() {
     if (mobileTab === "kings") return <Leaderboard />;
@@ -345,6 +344,8 @@ export default function Home() {
               <span className="text-electric">&gt;</span> dev-down-detector
             </p>
             <SallyBadge />
+            {/* Sally's live listening list — one source: the CynicalSally backend */}
+            <NowPlaying />
           </div>
         </div>
 
@@ -358,8 +359,9 @@ export default function Home() {
           <ProviderFilter pins={allPins} enabled={enabled} onToggle={toggleProvider} />
         </div>
 
-        {/* LEFT column (desktop): Glory — Medals / Vibe Kings */}
-        <div className="absolute left-3 top-24 hidden w-[340px] flex-col gap-2 lg:flex">
+        {/* LEFT column (desktop): Glory — Medals / Vibe Kings. Full-height like
+            the right rail; panels grow into it and scroll inside themselves. */}
+        <div className="absolute bottom-6 left-3 top-24 hidden w-[340px] flex-col gap-2 lg:flex">
           <TabBar
             tabs={[{ key: "medals", label: "🏅 Medals" }, { key: "kings", label: "👑 Vibe Kings" }]}
             active={leftTab}
@@ -459,7 +461,7 @@ export default function Home() {
       </div>
 
       <KillModal open={modalOpen} onClose={() => setModalOpen(false)} onDrop={dropPin} />
-      <DropFlash seq={drop.seq} diagnosis={drop.dx} />
+      <DropFlash seq={dropSeq} />
       <ReactionFX />
       {/* Backgrounded-tab pings for incoming sympathy / Good4U while you're down.
           Kept at the page root so it survives a collapsed mobile sheet. */}

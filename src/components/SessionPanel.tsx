@@ -5,6 +5,7 @@ import { useMyPin, useNow } from "@/lib/hooks";
 import { provider } from "@/lib/providers";
 import { formatCountdown } from "@/lib/time";
 import { celebrate } from "@/lib/celebrate";
+import { ProviderDot } from "./ProviderDot";
 import { ShareButton } from "./ShareButton";
 import { TouchGrassQuest } from "./TouchGrassQuest";
 import { ResurrectionNotify } from "./ResurrectionNotify";
@@ -52,7 +53,7 @@ export function SessionPanel({
   return (
     <div className="glass pointer-events-auto rounded-2xl p-4">
       <div className="mb-2 flex items-center gap-2">
-        <span className="h-3 w-3 rounded-full" style={{ background: meta.glow, boxShadow: `0 0 8px ${meta.glow}` }} />
+        <ProviderDot glow={meta.glow} className="h-3 w-3" />
         <span className="text-sm font-semibold text-white/85">
           {resurrected ? "You made it back" : `Down by ${meta.label}`}
         </span>

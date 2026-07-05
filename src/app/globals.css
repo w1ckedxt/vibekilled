@@ -151,12 +151,6 @@ body {
   100% { transform: scale(1) rotate(0); }
 }
 
-@keyframes vk-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-5px); }
-}
-.vk-float { animation: vk-float 3.5s ease-in-out infinite; }
-
 @keyframes vk-fadeup {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
@@ -276,6 +270,13 @@ body {
   50% { opacity: 0.2; }
 }
 .vk-spark-twinkle { animation: vk-spark-twinkle 1.6s ease-in-out infinite; }
+
+/* Tiny live equalizer for the Now Playing widget */
+@keyframes vk-eq {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+.vk-eq span { animation: vk-eq 0.9s ease-in-out infinite; transform-origin: bottom; }
 
 /* Thin scrollbars for the feed */
 .vk-scroll::-webkit-scrollbar { width: 6px; }

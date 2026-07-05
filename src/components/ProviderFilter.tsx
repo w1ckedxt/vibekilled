@@ -2,6 +2,7 @@
 
 import { PROVIDER_LIST } from "@/lib/providers";
 import type { Pin, ProviderId } from "@/lib/types";
+import { ProviderDot } from "./ProviderDot";
 
 // Filter the map by agent. Tap a chip to toggle that provider's pins.
 export function ProviderFilter({
@@ -30,14 +31,7 @@ export function ProviderFilter({
               on ? "bg-white/10 text-white" : "text-white/35 hover:text-white/60"
             }`}
           >
-            <span
-              className="h-2 w-2 rounded-full transition"
-              style={{
-                background: p.glow,
-                boxShadow: on ? `0 0 8px ${p.glow}` : "none",
-                opacity: on ? 1 : 0.4,
-              }}
-            />
+            <ProviderDot glow={p.glow} glowing={on} dim={!on} />
             <span className="hidden sm:inline">{p.label}</span>
             {n > 0 && <span className="font-mono tabular-nums opacity-60">{n}</span>}
           </button>

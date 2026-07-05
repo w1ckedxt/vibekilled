@@ -5,6 +5,7 @@ import { provider } from "@/lib/providers";
 import { flagEmoji } from "@/lib/geo";
 import { timeAgo } from "@/lib/time";
 import type { AdminEvent, AdminStats } from "@/lib/types";
+import { ProviderDot } from "@/components/ProviderDot";
 
 // Reactions carry a giver → receiver country pair; everything else is single-country.
 const GIVES: ReadonlySet<AdminEvent["type"]> = new Set(["good4u", "sympathy", "handshake"]);
@@ -183,7 +184,7 @@ export default function AdminPage() {
                 <div key={id} className="mb-2">
                   <div className="mb-1 flex justify-between text-sm text-white/70">
                     <span className="flex items-center gap-2">
-                      <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.glow }} />
+                      <ProviderDot glow={p.glow} className="h-2.5 w-2.5" glowing={false} />
                       {p.label}
                     </span>
                     <span className="font-mono">{n}</span>

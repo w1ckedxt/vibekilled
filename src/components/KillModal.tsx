@@ -4,28 +4,55 @@ import { useEffect, useState } from "react";
 import { PROVIDER_LIST } from "@/lib/providers";
 import type { DropForm, ProviderId } from "@/lib/types";
 import { getName, getShareLocation, setName, setShareLocation } from "@/lib/identity";
+import { useNow } from "@/lib/hooks";
+import { ProviderDot } from "./ProviderDot";
+import { durLabel } from "@/lib/time";
 
-const PRESETS = [
-  { label: "15m", m: 15 },
-  { label: "30m", m: 30 },
-  { label: "1h", m: 60 },
-  { label: "2h", m: 120 },
-  { label: "4h", m: 240 },
-  { label: "8h", m: 480 },
-];
+// You don't count hours when you're rate-limited — the provider tells you a
+// TIME ("back at 18:00"). So the form asks for the clock time in your own
+// timezone; we do the math. These offsets just seed the quick-pick chips.
+const CHIP_OFFSETS_MIN = [15, 30, 60, 120, 240, 480];
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+function hmFromMs(ms: number): string {
+  const d = new Date(ms);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** Chip target: now + offset, snapped UP to a 5-min mark so it reads like a
+ *  clock time someone would actually say ("14:35", never "14:33"). */
+function chipHM(now: number, offsetMin: number): string {
+  const t = now + offsetMin * 60_000;
+  return hmFromMs(Math.ceil(t / 300_000) * 300_000);
+}
+
+/** Minutes from now until the chosen local clock time. A time that already
+ *  passed today means tomorrow. Clamped to the server's 5m–24h window. */
+function minutesUntil(hm: string, now: number): number {
+  const [h, m] = hm.split(":").map(Number);
+  const d = new Date(now);
+  d.setHours(h ?? 0, m ?? 0, 0, 0);
+  let diff = Math.round((d.getTime() - now) / 60_000);
+  if (diff <= 0) diff += 1440;
+  return Math.min(1440, Math.max(5, diff));
+}
 
 export function KillModal({ open, onClose, onDrop }: { open: boolean; onClose: () => void; onDrop: (form: DropForm) => void }) {
   const [provider, setProvider] = useState<ProviderId>("claude");
-  const [minutes, setMinutes] = useState(60);
+  const [until, setUntil] = useState("--:--"); // local clock time you're back
   const [share, setShare] = useState(false);
   const [name, setNameState] = useState("");
   const [message, setMessage] = useState("");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  // Keeps the chips + "behind the wall" summary honest while the modal is open.
+  const now = useNow(30_000);
 
   useEffect(() => {
     if (open) {
       setNameState(getName());
       setShare(getShareLocation());
+      setUntil(chipHM(Date.now(), 60)); // sensible default: back in ~an hour
     }
   }, [open]);
 
@@ -54,7 +81,7 @@ export function KillModal({ open, onClose, onDrop }: { open: boolean; onClose: (
     onDrop({
       name: cleanName,
       provider,
-      minutes,
+      minutes: minutesUntil(until, Date.now()),
       share,
       coords,
       message: message.trim() || undefined,
@@ -87,41 +114,43 @@ export function KillModal({ open, onClose, onDrop }: { open: boolean; onClose: (
                 provider === p.id ? "border-white/40 bg-white/10" : "border-white/10 hover:bg-white/5"
               }`}
             >
-              <span className="h-3 w-3 rounded-full" style={{ background: p.glow, boxShadow: `0 0 8px ${p.glow}` }} />
+              <ProviderDot glow={p.glow} className="h-3 w-3" />
               {p.label}
             </button>
           ))}
         </div>
 
-        {/* Recovery time */}
+        {/* Until when — the clock time your provider promised, in YOUR timezone.
+            No counting hours; pick "18:00" and we do the math. */}
         <label className="mb-1.5 block text-[11px] uppercase tracking-wide text-white/40">
-          Estimated time to resurrection
+          You&apos;re back at… (your local time)
         </label>
         <div className="mb-2 grid grid-cols-6 gap-1.5">
-          {PRESETS.map((p) => (
-            <button
-              key={p.m}
-              onClick={() => setMinutes(p.m)}
-              className={`rounded-lg border py-2 text-xs font-semibold transition ${
-                minutes === p.m ? "border-ember/60 bg-ember/15 text-ember" : "border-white/10 text-white/70 hover:bg-white/5"
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
+          {CHIP_OFFSETS_MIN.map((m) => {
+            const hm = chipHM(now, m);
+            return (
+              <button
+                key={m}
+                onClick={() => setUntil(hm)}
+                className={`rounded-lg border py-1.5 transition ${
+                  until === hm ? "border-ember/60 bg-ember/15 text-ember" : "border-white/10 text-white/70 hover:bg-white/5"
+                }`}
+              >
+                <span className="block font-mono text-xs font-semibold tabular-nums">{hm}</span>
+                <span className="block text-[9px] opacity-50">+{durLabel(m)}</span>
+              </button>
+            );
+          })}
         </div>
         <div className="mb-4 flex items-center gap-2">
           <input
-            type="range"
-            min={5}
-            max={720}
-            step={5}
-            value={minutes}
-            onChange={(e) => setMinutes(Number(e.target.value))}
-            className="flex-1 accent-[#ff9f1c]"
+            type="time"
+            value={until}
+            onChange={(e) => e.target.value && setUntil(e.target.value)}
+            className="rounded-lg border border-white/10 bg-black/30 px-3 py-1.5 font-mono text-sm text-ember [color-scheme:dark] focus:border-ember/50 focus:outline-none"
           />
-          <span className="w-16 text-right font-mono text-xs text-ember">
-            {minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60 ? `${minutes % 60}m` : ""}`.trim() : `${minutes}m`}
+          <span className="flex-1 text-right text-xs text-white/45">
+            ⏳ <span className="font-mono text-ember">{durLabel(minutesUntil(until, now))}</span> behind the wall
           </span>
         </div>
 

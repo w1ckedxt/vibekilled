@@ -50,7 +50,7 @@ export function Campfire({ myPinId, myProvider }: { myPinId: string; myProvider:
 
   return (
     <div className="glass pointer-events-auto flex flex-col rounded-2xl">
-      <div className="flex items-center gap-2 border-b border-white/8 px-4 py-2.5">
+      <div className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5">
         <span className="vk-fire text-base leading-none">🔥</span>
         <span className="text-[12px] font-semibold uppercase tracking-wide text-white/65">Campfire of Hope</span>
         <span className="ml-auto flex items-center gap-1 text-[11px] font-semibold text-emerald-400">

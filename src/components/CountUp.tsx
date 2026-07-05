@@ -13,11 +13,10 @@ export function CountUp({ value, className = "" }: { value: number; className?: 
     const from = prev.current;
     const to = value;
     if (from === to) return;
+    let pop: ReturnType<typeof setTimeout> | undefined;
     if (to > from) {
       setPop(true);
-      const p = setTimeout(() => setPop(false), 500);
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-      p;
+      pop = setTimeout(() => setPop(false), 500);
     }
     const start = performance.now();
     const dur = 600;
@@ -30,7 +29,10 @@ export function CountUp({ value, className = "" }: { value: number; className?: 
       else prev.current = to;
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      if (pop) clearTimeout(pop);
+    };
   }, [value]);
 
   return <span className={`${className} ${pop ? "vk-pop-num" : ""} inline-block`}>{display.toLocaleString()}</span>;

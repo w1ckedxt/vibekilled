@@ -11,6 +11,7 @@ import { formatCountdown, timeAgo } from "@/lib/time";
 import { useNow, useStats } from "@/lib/hooks";
 import { CountUp } from "./CountUp";
 import { Campfire } from "./Campfire";
+import { ProviderDot } from "./ProviderDot";
 import { FireworkIcon } from "./FireworkIcon";
 import { diagnosis, eulogy } from "@/lib/lore";
 
@@ -48,7 +49,7 @@ function MyStoneCard({ pin }: { pin: Pin }) {
         {/* Identity row — your flag, your agent, and an unmissable glowing YOU */}
         <div className="flex items-center gap-1.5">
           {flag && <span className="text-lg leading-none">{flag}</span>}
-          <span className="inline-block h-3 w-3 rounded-full" style={{ background: glow, boxShadow: `0 0 10px ${glow}` }} />
+          <ProviderDot glow={glow} className="h-3 w-3" />
           <span className="text-[15px] font-bold">{meta.label}</span>
           <span
             className="vk-you-pulse ml-auto flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-black"
@@ -179,7 +180,7 @@ function VisitorCard({ pin }: { pin: Pin }) {
     <div className="vk-fadeup min-w-[220px] max-w-[250px] font-sans text-[#e8e8ea]">
       <div className="flex items-center gap-1.5">
         {flag && <span className="text-lg leading-none">{flag}</span>}
-        <span className="inline-block h-3 w-3 rounded-full" style={{ background: meta.glow, boxShadow: `0 0 8px ${meta.glow}` }} />
+        <ProviderDot glow={meta.glow} className="h-3 w-3" />
         <span className="text-[15px] font-bold">{meta.label}</span>
       </div>
 
