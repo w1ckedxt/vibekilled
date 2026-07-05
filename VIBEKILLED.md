@@ -103,6 +103,7 @@ Eerder (28 jun): wereldwijde **ambient "down devs"**-floor (kaart altijd gevuld)
 - `src/components/ReactionNotify.tsx` — altijd-gemounte watcher die `fireReaction` afvuurt op inkomende sympathy/Good4U/🤝 (achtergrond-tab)
 
 ## ARCHIEF
+- 5 jul 2026 (sessie 5): systeem-brede opschoon/upgrade-pass — Globe of Pain v2 (twee-lagen ritme + eerlijke backdated tijden + full-height rails), resurrection-race/atomic pin-lock/ambient-admin-lek server-side gefixt, mobiele overlaps weg, 🎵 Now Playing vanaf CynicalSally-backend, KillModal kloktijd-picker ("back at 20:25"), ProviderDot/durLabel-dedupe + dead code weg, `/api/chat/join`→`/api/campfire` (zie `/plan/session-2026-07-05.md`)
 - 1 jul 2026 (sessie 3): eigen-card self-open (instant), reactie-notificaties, "X also behind the wall"-badge, admin geven→ontvangst-land + Tetris-high op leaderboard, StartupBar weg, **alle dode chat-code opgeruimd** (zie `/plan/session-2026-06-30.md`)
 - 30 jun 2026 (sessie 2): Campfire → arcade (volledig speelbare **Tetris** + LOLReads, chat verwijderd uit UI), admin Tetris-stats, StartupBar-widget in `<head>` (zie `/plan/session-2026-06-30.md`)
 - 30 jun 2026: durable anonieme identiteit — server-set `vk_uid`-cookie (`proxy.ts`) + localStorage-mirror, deterministische naam; profiel overleeft Safari/iOS-ITP-wissen (zie `/plan/session-2026-06-30.md`)
