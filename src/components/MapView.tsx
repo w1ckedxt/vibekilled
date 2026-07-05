@@ -3,7 +3,7 @@
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { AttributionControl, MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import type { Pin } from "@/lib/types";
 import { provider } from "@/lib/providers";
 import { Fireworks } from "./Fireworks";
@@ -284,10 +284,12 @@ export default function MapView({
       ]}
       maxBoundsViscosity={1}
       zoomControl={false}
-      attributionControl
+      // Bottom-left: the full-height feed column owns the bottom-right corner.
+      attributionControl={false}
       className="absolute inset-0 h-full w-full"
       style={{ background: "#050507" }}
     >
+      <AttributionControl position="bottomleft" />
       <TileLayer
         url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
         attribution="&copy; OpenStreetMap &copy; CARTO"

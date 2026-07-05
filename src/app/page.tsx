@@ -322,7 +322,7 @@ export default function Home() {
   function mobilePanel() {
     if (mobileTab === "kings") return <Leaderboard />;
     if (mobileTab === "medals") return <MedalsPanel userId={userId} />;
-    return <LiveFeed myPinId={myPinId} onFocus={focusOn} />;
+    return <LiveFeed myPinId={myPinId} onFocus={focusOn} className="max-h-[44vh]" />;
   }
 
   return (
@@ -365,10 +365,12 @@ export default function Home() {
           {leftPanel()}
         </div>
 
-        {/* RIGHT column (desktop): your card+campfire (or intro) + Globe of Pain */}
-        <div className="absolute right-3 top-24 hidden w-[360px] flex-col gap-2 lg:flex">
+        {/* RIGHT column (desktop): your card+campfire (or intro) on top, and the
+            Globe of Pain filling every remaining pixel down the screen edge —
+            the feed is the heartbeat of the page, not a squeezed footnote. */}
+        <div className="absolute bottom-6 right-3 top-24 hidden w-[360px] flex-col gap-2 lg:flex">
           {down ? myCard : <IntroCard online={online} />}
-          <LiveFeed myPinId={myPinId} onFocus={focusOn} />
+          <LiveFeed myPinId={myPinId} onFocus={focusOn} className="min-h-0 flex-1" />
         </div>
 
         {/* MOBILE bottom sheet — collapsible so the map stays usable */}
@@ -410,8 +412,9 @@ export default function Home() {
             </div>
           ))}
 
-        {/* Map controls — one tidy segmented card */}
-        <div className="glass pointer-events-auto absolute bottom-6 right-3 flex w-[136px] flex-col divide-y divide-white/8 overflow-hidden rounded-2xl text-[12px] font-semibold">
+        {/* Map controls — one tidy segmented card. On desktop the right rail now
+            runs full-height, so the controls hug the visible map edge instead. */}
+        <div className="glass pointer-events-auto absolute bottom-6 right-3 flex w-[136px] flex-col divide-y divide-white/10 overflow-hidden rounded-2xl text-[12px] font-semibold lg:right-[384px]">
           <button
             onClick={() => setWeatherOn((w) => !w)}
             className={`px-3.5 py-2 text-right transition ${
