@@ -5,8 +5,9 @@
 
 ---
 
-## STATUS — 5 jul 2026
-🟢 **LIVE** op https://vibekilled.rip (+ vibekilled.vercel.app)
+## STATUS — 10 jul 2026
+🟠 **Custom domain tijdelijk down** — vibekilled.rip is 10 jul gesuspendeerd door registrar-backend **Key-Systems** (Hostnet resellt .rip) wegens verlopen **ICANN e-mailverificatie**; registry zette de NS op `emailverification.info`. Verificatiemail ging naar registrant-adres `hello@lifthill.studio` (niet Gmail) en was daarom gemist. **Validatie is voltooid (code 200)**; wachten op de NS-flip terug naar Hostnet (kan enkele uren duren). Check: `dig +short NS vibekilled.rip`. App zelf draait gewoon door op https://vibekilled.vercel.app. Hostnet/Vercel-config was en is correct — niets aanpassen. Zie `/plan/session-2026-07-10.md`.
+🟢 App **LIVE** op vibekilled.vercel.app (en weer op vibekilled.rip zodra de flip door is)
 Volledige feature-set draait in productie. Git gesynced & gepusht.
 Nieuw (5 jul, sessie 5 — **systeem-brede opschoon/upgrade-pass**, live geverifieerd):
 **Globe of Pain v2** — twee-lagen feed-ritme: kills = volle casualty-card, resurrections/reacties = dunne één-regel pulses; events gesorteerd op échte tijd. Root cause van de "5× identieke REVIVED · 13s ago"-bursts zat server-side: lazy resurrection stempelde alles op `now` én liep bij concurrent pollers N× — nu **per-pin NX-claim** (één celebrant) + **backdated timestamps** (`at=recoverAt`) + ambient-rez-cap 3/sweep. **Rechterrail full-height** (feed = heartbeat van de pagina, niet een 34vh-voetnoot); linkerrail idem. **Backend-hardening**: atomic pin-lock (SET NX, race→409), ambient-reacties niet meer in admin-journey, rateLimit heelt TTL-loze windows, land-event-dedupe (6h seen-marker), `/api/chat/join`→**`/api/campfire`**, types single-source in `types.ts`, `hashString`/`parseJson`/presence-helpers gedeeld, `bots.ts`+`providerForName`+`formatLeft` verwijderd. **Mobiel**: popup-autoPan padding (filter dekt card niet meer), CTA stapt opzij zolang een card open is (`PopupWatcher`), LandingNotify = top-banner. **🎵 Now Playing** in de linkerrail — Sally's listening-lijst vanaf de CynicalSally-backend via `/api/nowplaying`-proxy (1 bron, CORS-vrij, s-maxage=300), roteert per 15s. **KillModal: kloktijd i.p.v. uren** — "You're back at… (your local time)" met echte-tijd-chips ("20:25 · +1h"), native time-input en live "⏳ 1h 3m behind the wall"; tijd al voorbij = morgen; server praat nog steeds minutes. Consistentie: gedeelde `<ProviderDot>`, `durLabel()`, hairlines white/10, dead CSS/props weg. ⚠️ Les: **geen lokale `next build` naast een draaiende dev-server** (corrupt `.next` → site/admin "kapot"); verify via tsc/eslint, build gebeurt op Vercel.
@@ -19,6 +20,7 @@ Eerder (29 jun): **campfire host-welkom**, **grotere feed-vlaggen** (van-land→
 Eerder (28 jun): wereldwijde **ambient "down devs"**-floor (kaart altijd gevuld) + **resurrectie-notificaties** (browser-permissie ná de pin-drop).
 
 ## ACTIVE WORK / NEXT
+- [ ] **NS-flip checken** (`dig +short NS vibekilled.rip` → moet `ns01/ns02.hostnet.nl` zijn); zo niet volgende ochtend → Hostnet bellen (validatie voltooid, reinstatement pushen). Daarna: registrant-e-mail fixen zodat dit niet nóg eens gebeurt (zie `/plan/session-2026-07-10.md`)
 - [x] **Sessie 5 (5 jul): systeem-pass** — feed v2 (ritme + eerlijke tijden + full-height rail), resurrection-race + atomic pin-lock + ambient-admin-lek server-side, mobiele overlaps, Now Playing (CynicalSally-bron), KillModal kloktijd-picker, ProviderDot/durLabel-dedupe, dead code weg (zie `/plan/session-2026-07-05.md`)
 - [ ] Op echt device: kloktijd-drop-flow + mobiele card-flow voelen; LandingNotify-banner evt. onder de filter
 - [x] **Instant optimistic drop** — card verschijnt op de klik-frame (geen netwerk-wait): `dropPin`/`buildOptimisticPin`/`openMyCard` + server-reconcile/rollback op de achtergrond; `MapView` `snap`-focus; coarse loc voor iedereen bij load (geen reconcile-sprong)
