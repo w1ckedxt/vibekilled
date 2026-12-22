@@ -1,0 +1,80 @@
+main.wrap{padding-bottom:50px}
+#login{width:min(415px,100%);margin:8vh auto;padding:32px;text-align:center;background:radial-gradient(ellipse at 50% 0%,#332551,#19182d 76%)}
+#login h1{font-size:52px;margin:12px 0 24px}
+#login label{display:block;text-align:left;color:#c9c4df}
+#login input{width:100%;margin:7px 0 16px;padding:12px 14px;border:1px solid #47425f;border-radius:9px;background:#100e21}
+#login button{width:100%}
+#login-error{color:var(--coral);margin-top:12px}
+#dashboard{margin-top:16px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.top h1{font-size:62px}
+#refresh,.note,.empty-note{color:var(--dusk);font-size:14px}
+#refresh{min-height:44px;color:var(--violet)}
+#kpis,.grid,.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+#kpis{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:26px 0 20px}
+#kpis div{padding:18px 17px;color:#d4cde8;font-size:14px}
+#kpis b{font:400 50px/1 var(--pixel);color:var(--paper);display:block;margin-top:8px;overflow-wrap:anywhere}
+#kpis div:first-child{background:linear-gradient(130deg,#1d343b,var(--panel));border-color:#2d4b52}
+#kpis div:first-child b{color:var(--mint)}
+.grid>.panel{padding:24px 26px;background:#181729;font-size:15px}
+.grid h2{font-size:34px;margin-bottom:18px}
+.grid h3{margin:19px 0 7px;font-size:14px;color:var(--violet)}
+.split h3{margin-top:0}
+.station-title{color:#ffd4e9;gap:10px}
+#radio-stats tbody tr:last-child{font-weight:700;color:#ffcae5}
+#countries table th{padding-top:0}
+#countries td:first-child{overflow-wrap:anywhere}
+.bar,.pair,.event,.review{display:flex;align-items:center;gap:14px;min-height:36px;font-variant-numeric:tabular-nums}
+.pair,.event,.review{justify-content:space-between;padding:6px 0}
+.pair+.pair,.event+.event,.review+.review{border-top:1px solid var(--rule)}
+#sensors b{text-align:right}
+#sensors small{display:block;color:var(--dusk);font-weight:500}
+.bar span{width:83px}
+.bar b{min-width:40px;text-align:right}
+.bar meter{flex:1;display:block;height:16px;accent-color:var(--violet)}
+.bar meter::-webkit-meter-bar{background:var(--rule);border:none}
+.bar meter::-webkit-meter-optimum-value{background:var(--violet);border-radius:8px}
+#hours{display:flex;gap:4px;height:68px;margin:8px 0 20px}
+#hours div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;position:relative;background:#211e36;border-radius:4px}
+#hours span{position:absolute;top:104%;font-size:12px;color:var(--dusk)}
+#hours i{display:block;min-height:2px;background:var(--violet);border-radius:4px}
+.scroll,#moderation{max-height:380px;overflow:auto;scrollbar-width:thin;scrollbar-color:#55516c transparent}
+#countries{max-height:260px}
+.event{gap:10px;font-size:14px}
+time,.event small{font-size:13px;color:var(--dusk)}
+.event small{margin-left:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;text-align:right;margin-bottom:16px}
+th{color:var(--violet);font-size:14px}
+td,th{padding:9px 0;border-bottom:1px solid var(--rule)}
+td:first-child,th:first-child{text-align:left}
+.wide{grid-column:1/-1}
+#live{background:linear-gradient(135deg,#271e40,#15152b);border-color:#66518a}
+#live-info{color:#d2cddd;margin-bottom:14px}
+.outage{display:flex;align-items:baseline;gap:3px 12px;flex-wrap:wrap;margin:8px 0}
+.outage b{color:var(--paper)}
+.outage time{color:var(--amber);font-size:15px;font-weight:650}
+.outage span{color:#c6c1dc;font-size:14px}
+#post-links{display:flex;flex-wrap:wrap;gap:0 20px}
+.review div{flex:1;min-width:0;overflow-wrap:anywhere}
+.review button{padding:10px;color:var(--violet)}
+.review button.mute{color:var(--coral)}
+.privacy{margin:25px 0 0}
+@media(max-width:1070px){#kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){
+  header.wrap nav a{display:none}
+  .grid{grid-template-columns:100%;gap:16px}
+  .top h1{font-size:44px}
+  #refresh{font-size:12px;text-align:right}
+  #kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:16px 0}
+  #kpis div{font-size:13px;padding:13px}
+  #kpis b{font-size:40px}
+  .grid>.panel{padding:18px;font-size:14px}
+  .grid h2{font-size:31px}
+  .split,.pair,.review,.event{gap:7px}
+  .review{flex-wrap:wrap}
+  .review div{flex-basis:100%}
+  .review button{padding:5px 0;margin-right:20px}
+  .event,th,time,.event small,#projects table{font-size:12px}
+  #countries table{font-size:13px}
+}
+@media(max-width:425px){.split{grid-template-columns:100%;gap:20px}}

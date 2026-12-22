@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { usePins, usePresence, useStats } from "@/lib/hooks";
+import { useMe, useNow, usePins, usePresence, useStats } from "@/lib/hooks";
 import { addUnlocked, clearReactions, getMyPin, getName, getUserId, setMyPin, takeFirstVisit } from "@/lib/identity";
 import { createPin, fetchWhereami, type CreateResponse } from "@/lib/api";
 import { obfuscate, hubForSeed } from "@/lib/geo";
@@ -29,6 +29,7 @@ import { TabBar } from "@/components/TabBar";
 import { SallyBadge } from "@/components/SallyBadge";
 import { NowPlaying } from "@/components/NowPlaying";
 import { Toaster } from "@/components/Toaster";
+import { durLabel } from "@/lib/time";
 
 const ALL_PROVIDERS = new Set<ProviderId>(PROVIDER_LIST.map((p) => p.id));
 const DEV = process.env.NEXT_PUBLIC_VK_DEV === "1";
@@ -118,10 +119,17 @@ export default function Home() {
   // Satirical "Wall Weather" storm overlay toggle.
   const [weatherOn, setWeatherOn] = useState(false);
   const didInitFocus = useRef(false);
+  const { data: me } = useMe(userId);
+  const pageNow = useNow(30_000);
 
   useEffect(() => {
-    setMyPinId(getMyPin());
-    setUserId(getUserId());
+    // Defer the browser-storage snapshot one task: the server render stays
+    // deterministic and React's strict set-state-in-effect rule stays clean.
+    const t = setTimeout(() => {
+      setMyPinId(getMyPin());
+      setUserId(getUserId());
+    }, 0);
+    return () => clearTimeout(t);
   }, []);
 
   // Resolve our coarse area on load — used both to fly first-time visitors into a
@@ -144,7 +152,6 @@ export default function Home() {
   const visiblePins = useMemo(() => allPins.filter((p) => enabled.has(p.provider)), [allPins, enabled]);
   const down = Boolean(myPinId);
   const myPin = allPins.find((p) => p.id === myPinId);
-  const myResurrected = Boolean(myPin?.resurrected);
 
   // On load, fly to your own pin so the map opens on YOUR area.
   useEffect(() => {
@@ -153,9 +160,9 @@ export default function Home() {
     focusOn({ id: myPin.id, lat: myPin.lat, lng: myPin.lng });
   }, [myPinId, myPin]);
 
-  // Arrival (no pin of your own): once pins are loaded, land right on the nearest
-  // dev's card so you can hand out sympathy / Good4U immediately — no hunting.
-  // Falls back to a gentle region fly-in if somehow no pins are around yet.
+  // Arrival (no pin of your own): desktop opens the nearest casualty for quick
+  // reactions; mobile keeps the primary hit action clear and only flies to the
+  // coarse region. Both wait for the first pin batch so the map is ready.
   useEffect(() => {
     if (arrivedRef.current || !arriveLoc) return;
     if (myPinId) {
@@ -164,6 +171,13 @@ export default function Home() {
     }
     if (!allPins.length) return; // wait for the first batch
     arrivedRef.current = true;
+    // On a phone, the primary job is logging your own hit: land in the region
+    // without auto-opening a card that hides the hero CTA. Desktop has enough
+    // room to keep the richer "arrive on a casualty" behaviour.
+    if (window.matchMedia("(max-width: 639px)").matches) {
+      flyToRegion(arriveLoc);
+      return;
+    }
     const near = nearestPin(allPins, arriveLoc, myPinId);
     if (near) focusOn({ id: near.id, lat: near.lat, lng: near.lng });
     else flyToRegion(arriveLoc);
@@ -235,6 +249,7 @@ export default function Home() {
       lat: form.coords?.lat,
       lng: form.coords?.lng,
       message: form.message,
+      timezoneOffsetMinutes: new Date().getTimezoneOffset(),
     })
       .then((res) => reconcileDrop(optimistic.id, res))
       .catch((err) => rollbackDrop(optimistic.id, err));
@@ -270,6 +285,8 @@ export default function Home() {
     setMyPinId(real.id);
     qc.invalidateQueries({ queryKey: ["feed"] });
     qc.invalidateQueries({ queryKey: ["stats"] });
+    qc.invalidateQueries({ queryKey: ["me"] });
+    qc.invalidateQueries({ queryKey: ["leaderboard"] });
     focusOn({ id: real.id, lat: real.lat, lng: real.lng, snap: true });
 
     if (res.achievement) {
@@ -310,12 +327,13 @@ export default function Home() {
     <SessionPanel
       myPinId={myPinId!}
       onClear={clearMine}
-      onLogAnother={() => {
-        clearMine();
-        setModalOpen(true);
-      }}
     />
   );
+
+  const cooldownMinutes = me?.cooldownUntil
+    ? Math.max(0, Math.ceil((me.cooldownUntil - pageNow) / 60_000))
+    : 0;
+  const coolingDown = !down && cooldownMinutes > 0;
 
   function leftPanel() {
     const fill = "min-h-0 lg:max-h-none"; // grow into the full-height rail, scroll inside
@@ -334,7 +352,7 @@ export default function Home() {
       <div className="pointer-events-none absolute inset-0 z-[600]">
         {/* Header */}
         <div className="absolute left-3 top-3">
-          <h1 className="flex items-center gap-1.5 text-lg font-extrabold tracking-tight text-white sm:gap-2 sm:text-3xl">
+          <h1 className="flex items-center gap-1 text-base font-extrabold tracking-tight text-white sm:gap-2 sm:text-3xl">
             <span aria-hidden>💀</span>
             VibeKilled<span className="text-coral">.rip</span>
             <span className="vk-caret hidden font-mono text-electric sm:inline">▍</span>
@@ -403,24 +421,33 @@ export default function Home() {
           )}
         </div>
 
-        {/* Kill CTA — big & dead-center, or a compact pill once you tap it away.
-            Hidden only while your own timer is still running. */}
-        {(!down || myResurrected) &&
-          (ctaDismissed ? (
-            <div className="absolute bottom-6 left-1/2 -translate-x-1/2">
-              <KillButton variant="compact" onClick={() => setModalOpen(true)} />
-            </div>
-          ) : (
-            // Mobile: dead-center — but it steps aside while a card is open so
-            // it never buries the card's buttons. Desktop: bottom of the map.
-            <div
-              className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 sm:top-auto sm:bottom-8 sm:translate-y-0 ${
-                cardOpen ? "hidden sm:block" : ""
-              }`}
-            >
-              <KillButton onClick={() => setModalOpen(true)} onDismiss={() => setCtaDismissed(true)} />
-            </div>
-          ))}
+        {/* Kill CTA — big & dead-center, compact while another card is open or
+            after dismissal, and replaced by an honest cooldown status. */}
+        {/* The action never disappears on phones. Opening a card swaps the orb
+            for a bottom-left compact target, safely away from map controls. */}
+        {!down && !coolingDown && (ctaDismissed || cardOpen) && (
+          <div
+            className={`absolute bottom-6 left-3 sm:left-1/2 sm:-translate-x-1/2 ${
+              cardOpen && !ctaDismissed ? "sm:hidden" : ""
+            }`}
+          >
+            <KillButton variant="compact" onClick={() => setModalOpen(true)} />
+          </div>
+        )}
+        {!down && !coolingDown && !ctaDismissed && (
+          <div
+            className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 sm:top-auto sm:bottom-8 sm:translate-y-0 ${
+              cardOpen ? "hidden sm:block" : ""
+            }`}
+          >
+            <KillButton onClick={() => setModalOpen(true)} onDismiss={() => setCtaDismissed(true)} />
+          </div>
+        )}
+        {coolingDown && (
+          <div className="glass pointer-events-auto absolute bottom-6 left-3 rounded-full px-3.5 py-2 text-xs font-semibold text-white/65 sm:left-1/2 sm:-translate-x-1/2">
+            🌱 next drop in <span className="font-mono text-ember">{durLabel(cooldownMinutes)}</span>
+          </div>
+        )}
 
         {/* Map controls — one tidy segmented card. On desktop the right rail now
             runs full-height, so the controls hug the visible map edge instead. */}
@@ -460,13 +487,13 @@ export default function Home() {
         )}
       </div>
 
-      <KillModal open={modalOpen} onClose={() => setModalOpen(false)} onDrop={dropPin} />
+      {modalOpen && <KillModal onClose={() => setModalOpen(false)} onDrop={dropPin} />}
       <DropFlash seq={dropSeq} />
       <ReactionFX />
       {/* Backgrounded-tab pings for incoming sympathy / Good4U while you're down.
           Kept at the page root so it survives a collapsed mobile sheet. */}
       {down && <ReactionNotify myPinId={myPinId} />}
-      <LandingNotify />
+      <LandingNotify hidden={cardOpen || modalOpen} />
       <Toaster />
     </main>
   );
@@ -476,7 +503,10 @@ function IntroCard({ online }: { online: number }) {
   const { data } = useStats();
   const downNow = data?.active ?? 0;
   const [name, setNameLocal] = useState("");
-  useEffect(() => setNameLocal(getName()), []);
+  useEffect(() => {
+    const t = setTimeout(() => setNameLocal(getName()), 0);
+    return () => clearTimeout(t);
+  }, []);
 
   return (
     <>

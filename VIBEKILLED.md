@@ -1,14 +1,58 @@
-# VibeKilled.rip — Dev Down Detector
+# VibeKilled.rip · When AI goes down, we gather
+
+## Actueel · 18 december 2026
+
+[VibeKilled.rip](https://vibekilled.rip/) is een Engelstalige statuspagina met een tijdelijke chatkamer en Radio Flamingo. Het [privédashboard](https://vibekilled.rip/admin) is Nederlandstalig. Het oudere projectplan en de deployinstructies voor Vercel zijn archief.
+
+### Via een zoekopdracht binnenkomen
+
+- Er zijn acht eigen pagina’s voor [Codex](https://vibekilled.rip/is-codex-down), [Claude](https://vibekilled.rip/is-claude-down), [ChatGPT](https://vibekilled.rip/is-chatgpt-down), [Claude Code](https://vibekilled.rip/is-claude-code-down), [Gemini](https://vibekilled.rip/is-gemini-down), [GitHub Copilot](https://vibekilled.rip/is-github-copilot-down), [OpenAI API](https://vibekilled.rip/is-openai-api-down) en [Mistral](https://vibekilled.rip/is-mistral-down). Ze geven direct de stand van die dienst, getroffen onderdelen, tijd en bron. Is de poort open voor een andere dienst, dan staat dat erbij. Elk advies combineert een bruikbare controle met een droge suggestie voor de wachttijd.
+- De Worker levert de actuele meting en uitleg als HTML. De pagina’s delen de statusgegevens met [JSON](https://vibekilled.rip/api/status) en [MCP](https://vibekilled.rip/developers). Het openbare MCP-adres `https://vibekilled.rip/mcp` biedt `get_status`, `search` en `fetch`. Die kunnen alleen openbare dienstinformatie lezen. De [sitemap](https://vibekilled.rip/sitemap.xml) bevat tien pagina’s. IndexNow heeft de inzending ontvangen. Indexering, positie en vermelding door AI-diensten blijven afhankelijk van die diensten.
+
+### Uitnodigingen
+
+Bij een gesloten poort kan een bezoeker een dienst of alle diensten kiezen. Pas na bevestiging per mail telt het adres mee. Een nieuwe bevestigde keuze vervangt de vorige. Per gathering gaat er hoogstens één uitnodiging naar dat adres zodra een passende dienst uitvalt. Het bericht linkt naar de actuele status en de ingang. Beide mails bevatten een afmeldlink. Een onbevestigde aanvraag vervalt na 24 uur.
+
+`Dead@VibeKilled.rip` is de uitgaande afzender via Cloudflare Email Sending. Er is geen inkomende mailbox ingericht. Het aparte object `Invitations` bewaart de adressen versleuteld. Het dashboard toont alleen de aantallen actieve adressen, aanvragen, verstuurde uitnodigingen en fouten. Adressen zijn losgekoppeld van chatnamen en bezoekcijfers. De beheerder ziet ook hoeveel bezoeken via zoekmachines, AI-diensten en uitnodigingen binnenkwamen en welke dienstpagina’s zijn bekeken.
+
+### Wanneer gaat de poort open?
+
+- De Worker meet elke minuut 63 onderdelen van ChatGPT, Claude, Gemini, Codex, GitHub Copilot, Mistral, Claude Code en de OpenAI API. De exacte bronnen en product-ID's staan in `worker/sources.ts`. Een reservecontrole springt in als een meting meer dan 100 seconden uitblijft.
+- Bij ontbrekende data tonen de dienst en het dashboard de laatste volledige meting als achtergrondinformatie. De actuele status blijft onbevestigd bij een ontbrekende bron. Geeft een statusbron bij HTTP 429 een wachttijd door, dan respecteren beide controles die voor deze bron. De overige diensten worden verder gecontroleerd.
+- Gedeeltelijke of grote uitval in de officiële statusdata opent automatisch één kamer. Een trage dienst, aangekondigd onderhoud of een kapotte statusbron opent de kamer niet. Het dashboard heeft geen bediening voor de poort. Elke getroffen dienst toont zijn eigen looptijd vanaf de eerste detectie. Een melding kan later komen dan het begin van de storing.
+- Overlappende storingen delen één gathering. De kamer sluit als alle getroffen diensten hersteld zijn bij twee metingen die minstens 40 seconden uit elkaar liggen. Na tien minuten zonder bevestiging van uitval verloopt de toegang ook. Het logboek bewaart begin, einde, diensten, presentie, landen en aantallen. De oude rate-limitstatistieken en sfeerbezoekers tellen nergens mee.
+- [Radio Flamingo](https://webiswild.com/radio) is altijd te beluisteren met de speler direct onder de poort. De statuspagina opent stil. Muziek die je op de homepage aanzet blijft spelen als je de kamer in en uit gaat. Wie de chat binnenkomt krijgt dezelfde uitzending, tenzij diegene de radio al heeft gepauzeerd of gedempt. Muziek die in de kamer begint, stopt bij vertrek of sluiting. De zender gebruikt de programmering en het logo van Web Is Wild, muziek van Thomas Geelens, AI-presentatoren en eigen reclames. De vijf eigen projectkaarten onder de meldingen komen uit het Lifthill Studio-project.
+
+### Beheer en meldingen
+
+- De Worker stuurt bij de eerste detectie per getroffen dienst één melding naar de privéchat van Thomas via de bestaande OutreachEngine-bot. De eerste regel is `<dienst> is down, post!`. Daarna volgen omvang, onderdelen, een directe link en de officiële bron. Andere sociale berichten plaatst Thomas zelf. De knop voor de Reddit-link kopieert alleen een URL.
+- Het dashboard toont onder meer actieve browsers, herkomst, landen, weekcijfers, acties, weergaven en kliks per kaart, aanwezigen en luisteraars. Tijdens een gathering zijn gesprekken zichtbaar en kunnen beheerders berichten verwijderen of een gast voor die kamer dempen. De server controleert berichten, snelheidslimieten, herhalingen, links, spam en ongewenste taal.
+- Het radioblok telt actieve en dagelijkse luisteraars op de homepage en in de kamer. In het totaal telt een browser één keer, ook bij meerdere tabbladen. Het gaat om afspelende browsers met geluid aan in de speler. We kunnen het volume van een apparaat niet zien. Bij de landen staat nu ook hoeveel browsers de afgelopen 90 seconden actief waren.
+- Een ondertekende gastcookie leeft één dag. De tellers zijn schattingen per browser en land. Dagstatistieken vervallen binnen acht dagen. De kamer houdt maximaal 80 berichten vast en wist berichten en gastgegevens bij sluiting. Het beheertoken wordt alleen bij het inloggen naar de server gestuurd. De beheersessie is acht uur geldig.
+- Een browser die het dashboard heeft geopend, telt een jaar lang niet mee in bezoek, acties en luisteraars. De ondertekende cookie `vkg_own` geeft geen toegang en komt bij `/api/admin/stats`. `/api/visit` slaat die browser over. Log op elk eigen apparaat één keer in. De telling van gasten in een kamer blijft zoals die was. Status op 22 december 2026: lokaal klaar en getest, nog niet uitgerold.
+- Gasten krijgen een tijdelijke naam en een droge titel. Ze kunnen zelf GIF’s zoeken via GifSnap. Ontvangers kiezen of ze de afbeelding openen. De dienst levert geen betrouwbare classificatie per beeld. De server filtert zoektermen en metadata. In **Nu in de kamer** werken **Verwijder** en **Demp gast** voor tekst en GIF’s. Zie [moderatie en privacy](plan/gathering-community.md) voor de beperkingen en de plannen voor vrijwillige accounts en blijvende rangen.
+
+### Infrastructuur
+
+De registrar is Hostnet. DNS staat bij Cloudflare met `gene.ns.cloudflare.com` en `kobe.ns.cloudflare.com`. De geproxiede webrecords voor het hoofddomein en www gaan naar de Worker `vibekilled`. De oude recordwaarden zijn bewaard voor herstel. De wildcard, SPF en DMARC van het hoofddomein zijn ongewijzigd. Voor uitgaande mail zijn DKIM en de retourroute `cf-bounce` toegevoegd. De nieuwe app gebruikt Cloudflare Workers met statische bestanden, vier SQLite Durable Objects en WebSockets. De Redis-database van de oude site staat los van deze versie.
+
+De huidige code staat in `worker/`, `shared/`, `site/` en `scripts/`. Lees [README.md](README.md) voor testen, lokale ontwikkeling en uitrol, [het ontwerp](plan/gathering-design.md) voor de beeldbronnen en [de overdracht](plan/session-2026-12-18.md) voor het releaseresultaat.
+
+---
+
+## Archief tot augustus 2026 · Dev Down Detector
 
 > Misery-loves-company hub voor developers die de rate-limit-muur raken.
 > Even samenkomen achter de muur, en weer door. 💀🔥
 
 ---
 
-## STATUS — 10 jul 2026
-🟠 **Custom domain tijdelijk down** — vibekilled.rip is 10 jul gesuspendeerd door registrar-backend **Key-Systems** (Hostnet resellt .rip) wegens verlopen **ICANN e-mailverificatie**; registry zette de NS op `emailverification.info`. Verificatiemail ging naar registrant-adres `hello@lifthill.studio` (niet Gmail) en was daarom gemist. **Validatie is voltooid (code 200)**; wachten op de NS-flip terug naar Hostnet (kan enkele uren duren). Check: `dig +short NS vibekilled.rip`. App zelf draait gewoon door op https://vibekilled.vercel.app. Hostnet/Vercel-config was en is correct — niets aanpassen. Zie `/plan/session-2026-07-10.md`.
-🟢 App **LIVE** op vibekilled.vercel.app (en weer op vibekilled.rip zodra de flip door is)
-Volledige feature-set draait in productie. Git gesynced & gepusht.
+## STATUS — 1 aug 2026
+🟢 **Custom domain hersteld** — `https://vibekilled.rip` antwoordt weer met HTTP 200 en `dig +short NS vibekilled.rip` geeft `ns01/ns02.hostnet.nl`. De ICANN/Key-Systems-suspensie van 10 jul is dus opgelost; de registrant-e-mail/forward blijft een operationele follow-up (zie `/plan/session-2026-07-10.md`).
+🟢 App **LIVE** op vibekilled.rip en vibekilled.vercel.app.
+🟢 **Systeem-pass live gedeployed** — deployment `dpl_8scx6qaz7oVqKFdfvqyivPDXEGJe` is Ready en op 1 aug om 16:21 CEST gealiast naar `vibekilled.rip`, `www.vibekilled.rip` en `vibekilled.vercel.app`. De Vercel-productiebuild (Next 16.2.9 + TypeScript) slaagde en live API-contracten zijn geverifieerd. 🟡 Git staat nog op `ce6ecaf`: de gedeployde werkboom is lokaal dirty en nog niet gecommit/gepusht. Zie `/plan/session-2026-08-01.md`.
+
+Nieuw (1 aug, live): **mobiele hit-flow gerepareerd en kerncijfers eerlijk gemaakt**. Op telefoons landt de kaart voortaan in de regio zonder automatisch een popup over de CTA te openen; bij een handmatig geopende pin blijft een 44px compacte **“I've been hit”**-knop beschikbaar. De oude 460ms laadanimatie is weg: één touch opent direct de modal. De modal past/scrollt op korte viewports en de notificatievraag is compacter. Publieke **DOWN** telt nu alleen echte, nog niet herstelde pins via een eigen `recoverAt`-zset; ambient pins blijven alleen visuele sfeer. **REVIVED = KILLS − DOWN**, zodat gemiste lazy polls de algebra niet meer breken. Cooldowns worden bij de drop tot `recoverAt + 3u` gereserveerd, met migratiebackstop. Streaks gebruiken de lokale kalenderdag, verlopen na een gemiste dag en bewaren een permanente `bestStreak` voor medals. Reacties hebben server-side fasecontrole + per-user Redis-dedupe; mislukte optimistic acties herstellen lokaal. Persoonlijke/feed/stats/leaderboard-caches worden na writes direct ververst en tijdelijke optimistic pin-ids worden niet meer gepolld.
 Nieuw (5 jul, sessie 5 — **systeem-brede opschoon/upgrade-pass**, live geverifieerd):
 **Globe of Pain v2** — twee-lagen feed-ritme: kills = volle casualty-card, resurrections/reacties = dunne één-regel pulses; events gesorteerd op échte tijd. Root cause van de "5× identieke REVIVED · 13s ago"-bursts zat server-side: lazy resurrection stempelde alles op `now` én liep bij concurrent pollers N× — nu **per-pin NX-claim** (één celebrant) + **backdated timestamps** (`at=recoverAt`) + ambient-rez-cap 3/sweep. **Rechterrail full-height** (feed = heartbeat van de pagina, niet een 34vh-voetnoot); linkerrail idem. **Backend-hardening**: atomic pin-lock (SET NX, race→409), ambient-reacties niet meer in admin-journey, rateLimit heelt TTL-loze windows, land-event-dedupe (6h seen-marker), `/api/chat/join`→**`/api/campfire`**, types single-source in `types.ts`, `hashString`/`parseJson`/presence-helpers gedeeld, `bots.ts`+`providerForName`+`formatLeft` verwijderd. **Mobiel**: popup-autoPan padding (filter dekt card niet meer), CTA stapt opzij zolang een card open is (`PopupWatcher`), LandingNotify = top-banner. **🎵 Now Playing** in de linkerrail — Sally's listening-lijst vanaf de CynicalSally-backend via `/api/nowplaying`-proxy (1 bron, CORS-vrij, s-maxage=300), roteert per 15s. **KillModal: kloktijd i.p.v. uren** — "You're back at… (your local time)" met echte-tijd-chips ("20:25 · +1h"), native time-input en live "⏳ 1h 3m behind the wall"; tijd al voorbij = morgen; server praat nog steeds minutes. Consistentie: gedeelde `<ProviderDot>`, `durLabel()`, hairlines white/10, dead CSS/props weg. ⚠️ Les: **geen lokale `next build` naast een draaiende dev-server** (corrupt `.next` → site/admin "kapot"); verify via tsc/eslint, build gebeurt op Vercel.
 **Deploy-fix (1 jul, na sessie 4):** de sessie-4 code (instant optimistic card + premium `MyStoneCard`) was wél gepushed maar nog **niet gedeployed** — laatste prod-deploy was nog sessie-3 (`e30ddbd`, 12:24). Deploy is hier **handmatig** (`vercel --prod`, geen GitHub auto-deploy), dus die stap ontbrak. Nu gedraaid → deploy `vibekilled-487mg4gao`, aliased naar vibekilled.rip. **Alles staat nu écht live.** Reminder: na committen altijd `vercel --prod`.
@@ -20,24 +64,26 @@ Eerder (29 jun): **campfire host-welkom**, **grotere feed-vlaggen** (van-land→
 Eerder (28 jun): wereldwijde **ambient "down devs"**-floor (kaart altijd gevuld) + **resurrectie-notificaties** (browser-permissie ná de pin-drop).
 
 ## ACTIVE WORK / NEXT
-- [ ] **NS-flip checken** (`dig +short NS vibekilled.rip` → moet `ns01/ns02.hostnet.nl` zijn); zo niet volgende ochtend → Hostnet bellen (validatie voltooid, reinstatement pushen). Daarna: registrant-e-mail fixen zodat dit niet nóg eens gebeurt (zie `/plan/session-2026-07-10.md`)
+- [x] **1-aug-systeem-pass handmatig naar productie gedeployed** — Vercel deployment `dpl_8scx6qaz7oVqKFdfvqyivPDXEGJe`, status Ready; custom domain en live API geverifieerd
+- [ ] Op echt mobiel device de live CTA/popup/drop/cooldown-flow nog één keer voelen; geautomatiseerde touch-tests en productiebuild zijn groen
+- [x] **NS-flip hersteld** — Hostnet-NS en HTTP 200 bevestigd op 1 aug. Nog doen buiten code: registrant-e-mail/forward verbeteren zodat ICANN-mail niet opnieuw gemist wordt.
 - [x] **Sessie 5 (5 jul): systeem-pass** — feed v2 (ritme + eerlijke tijden + full-height rail), resurrection-race + atomic pin-lock + ambient-admin-lek server-side, mobiele overlaps, Now Playing (CynicalSally-bron), KillModal kloktijd-picker, ProviderDot/durLabel-dedupe, dead code weg (zie `/plan/session-2026-07-05.md`)
-- [ ] Op echt device: kloktijd-drop-flow + mobiele card-flow voelen; LandingNotify-banner evt. onder de filter
+- [ ] Op echt device: kloktijd-drop-flow + mobiele card-flow voelen; geautomatiseerd op 320×568 en 390×844 gecheckt, inclusief popup→compacte CTA→modal
 - [x] **Instant optimistic drop** — card verschijnt op de klik-frame (geen netwerk-wait): `dropPin`/`buildOptimisticPin`/`openMyCard` + server-reconcile/rollback op de achtergrond; `MapView` `snap`-focus; coarse loc voor iedereen bij load (geen reconcile-sprong)
 - [x] **Premium eigen card** — `PinPopup` gesplitst in `MyStoneCard` (glow-halo, ★ You-chip, gloeiende naam, klok-hero-countdown, `vk-mine-reveal`) vs compacte `VisitorCard`; `KillModal` = pure form (`DropForm`); `DropFlash` afgeslankt tot snelle boom
 - [ ] Live testen: voelt de drop→card écht instant op device? DropFlash-boom niet te veel/te weinig? Card-vibe genoeg "wow"?
-- [ ] Edge: netwerk >3s → tijdelijke pin 404't bij `useMyPin`-refetch vóór reconcile (self-healt bij reconcile) — checken of dit ooit zichtbaar knippert
+- [x] Edge netwerk >3s: `useMyPin` pollt lokale `tmp_`-ids niet meer; server-reconcile neemt daarna over
 - [x] **Durable anonieme identiteit** — `proxy.ts` zet `vk_uid` als server-cookie (~400d, sliding); `identity.ts` localStorage-first + cookie-mirror, naam deterministisch uit id. Profiel bouwt nu op over bezoeken, ITP-proof
 - [x] Campfire **host-welkom** (lokaal per bezoeker, scrollt weg, weg na 30s) — geen flood bij anderen
 - [x] Feed-vlaggen **groter & duidelijker** (22px + gouden van-land→naar-land pijl)
-- [x] Stats: publiek houdt ambient-pomp, **admin = alleen echte cijfers** (`realActive()`)
+- [x] Stats (live): publiek én admin tonen echte cijfers; ambient pins zijn visueel en staan nooit in **DOWN**. Dedicated real-active zset + `REVIVED = KILLS − DOWN`
 - [x] **Map vliegt live** naar nieuwe échte down (`vk:lastkill`-signaal, ambient nooit; bot-illusie blijft intact)
 - [x] **Notificatie-permission meteen bij landen** (`LandingNotify`, gesture-safe Enable, 1× per device)
 - [x] Map-herhaling bij uitzoomen opgelost (minZoom 3 + noWrap + maxBounds) — bevestigd "tight"
-- [x] Ambient down-devs (wereldwijde floor + lokale seeding op 1e bezoek) + arrival landt op dichtstbijzijnde kaartje — live & geverifieerd
+- [x] Ambient down-devs (wereldwijde floor + lokale seeding op 1e bezoek); desktop-arrival opent het dichtstbijzijnde kaartje, mobiel landt in de regio zodat de CTA vrij blijft — live & geverifieerd
 - [x] Resurrectie-notificaties (browser-permissie ná pin-drop) — live
 - [x] Schaal-fixes: caps, viewport-culling, fresh-only animaties, geen auto-follow chase — live
-- [ ] Op telefoon checken: arrival-landing + feel (geen jank), ronde "I've been hit" CTA vs bottom-sheet
+- [x] Headless telefooncheck: arrival opent geen popup, hero-CTA is direct aantikbaar; bij geopende popup blijft compacte 44px CTA aantikbaar. Nog één echt-device feel-check na deploy
 - [ ] Notificatie-flow live testen op echt device (permissie-kaartje ná drop + ping op recover)
 - [ ] Fase 2 optie: Web Push (service worker + VAPID) voor closed-tab resurrectie-notificaties
 - [x] Campfire = arcade: chat eruit, **Tetris + LOLReads** erin (overlays geportald naar `<body>`). Zit nu **enkel in je eigen map-popup**, die **zichzelf instant opent** (marker self-open op mount)
@@ -71,23 +117,24 @@ Eerder (28 jun): wereldwijde **ambient "down devs"**-floor (kaart altijd gevuld)
 ## FEATURES (af)
 - Kaart met 💀/🎆 emoji-markers, death-burst + vuurwerk, zoom-to-area + Global View, **🔥 My campfire** (terug naar je pin), provider-filter
 - **Begrensde wereld**: één wereld (maxBounds + noWrap, minZoom 3), geen oneindig herhalen; markers memoized + popup opent 1×/focus (geen random map-verspringen)
-- **Grote ronde "I've been hit" CTA** (💀+⚔️, "rate-limited? BAM"); nieuwe kills → zachte auto-pan (uit terwijl je zelf down bent)
+- **Grote ronde "I've been hit" CTA** (💀+⚔️, direct op eerste touch); mobiel geen automatische arrival-popup en bij een handmatig geopende card blijft een compacte 44px CTA onderaan beschikbaar
 - Kill-flow + privacy-jitter + last words (gemodereerd: geen links/haat, scheldwoorden ok)
 - **Anoniem profiel dat opbouwt**: identiteit verankerd in een server-set first-party cookie (`vk_uid`, Next 16 `proxy.ts`, ~400d sliding) + localStorage-mirror; `identity.ts` reconciliëert localStorage-first (bestaande profielen blijven) en valt terug op de cookie als localStorage gewist is (Safari/iOS ITP, private mode). Naam deterministisch uit het id, dus een wipe geeft dezelfde alias terug. Geen accounts, geen PII
-- Anti-abuse: 1 actieve pin/user + 3u cooldown; rate limits (kills/reacties/tetris)
-- Reacties: Sympathy (down) / Good4U (resurrected) / 🤝 handshake; spectaculaire links-FX + **browser-notificatie in de achtergrond-tab** (`fireReaction` + `ReactionNotify`, `useMyPin` pollt door in background)
+- Anti-abuse: 1 actieve pin/user + 3u cooldown, absoluut geankerd op `recoverAt + 3u`; rate limits (kills/reacties/tetris)
+- Reacties: Sympathy (down) / Good4U (resurrected) / 🤝 handshake; server-side fasecontrole + anonieme per-user Redis-dedupe, optimistic rollback bij netwerkfouten, spectaculaire links-FX + **browser-notificatie in de achtergrond-tab** (`fireReaction` + `ReactionNotify`, `useMyPin` pollt door in background)
 - **Je eigen card = je universum achter de muur** (de map-popup van je eigen pin, `PinPopup isMine`): **opent zichzelf INSTANT** (marker `openPopup()` op mount → geen ref/timing-race) bij drop én reload. Bovenaan de arcade: **Campfire of Hope**-presence ("X around the fire") + 🎮 **Tetris** + 📚 **LOLReads**. Géén chat — niks te doen dan wachten, dus speel/lees je de tijd weg. Popup scrollt (max-h 70vh) zodat niks wordt afgekapt
 - 🎮 **Campfire Tetris** (`components/Tetris.tsx`): klassiek 10×20, 7-bag randomizer, matrix-rotatie + wall-kicks, ghost-piece, soft/hard-drop, line-clears + score/level/game-over. Game-state in één ref (rAF-loop, geen per-frame React-state; snapshot→state alleen bij zichtbare verandering). Toetsenbord (← → ↑ ↓ space/p) **en** on-screen touch-knoppen. Meldt elke game (best-effort) aan `/api/tetris` → admin + **persoonlijke high-score op de leaderboard**
 - 👤 **"X also behind the wall"** — op elke card een persoon-SVG (geen emoji) met pulse + live count van iedereen die nu down is (`stats.active`), zodat je je niet alleen voelt
 - **Medals** (30+, klik=bubbel, Share position), **Vibe Kings** leaderboard (met **🎮 Tetris-high per dev**), **Globe of Pain** feed (max 50)
+- **Eerlijke persoonlijke streaks** — lokale kalenderdagen i.p.v. UTC; current streak vervalt na een gemiste dag, `bestStreak` bewaart verdiende streak-medals permanent
 - **Admin** (`/admin`): online/around-the-fire, totals, providers, landen, grafiek, journey-feed met **geven-land → ontvangst-land** (`🇳🇱 → 🇧🇷`), **🎮 Tetris-plays + 🏆 high score**-tiles + Tetris-high op de leaderboard (gated op actieve pin = anti-abuse)
 - Responsive (inklapbare mobiele sheet), 💀 favicon, "powered by CynicalSally"
 - **Lore-laag**: deterministische absurde 🩺 diagnose + 🪦 eulogie per pin (`lib/lore.ts`), satirische live **Wall Status**-ticker, 🌱 **Touch-grass quest** per wachttijd, DROPPED-flash toont je "Cause", share-tekst draagt je diagnose
 - 🧾 **Dev Down Receipt** — deelbare kassabon-PNG per pin (`next/og`, `/api/receipt/[id]`)
 - 📚 **LOLReads** — 12 satirische "survive the outside" artikelen (entry → library-overlay → reader)
 - 🌦️ **Wall Weather** — toggle-bare storm-overlay (CircleMarker-bins) · 📟 satirische **Patch Notes** als feed-kaarten
-- 🌍 **Ambient down-devs** — wereldwijde floor (45) faked pins zodat de kaart bij binnenkomst altijd leeft (`lib/ambient.ts` + `ensureAmbientPins` in store, throttled via Redis NX-lock, gepipelined). Renderen exact als echte pins, gevarieerde recovery-tijden (20–200m, backdated) zodat het organisch voelt, maar tellen NIET in echte analytics (geen owner/leaderboard/kills/admin) — interne `ambient`-vlag lekt nooit naar de client
-- 📍 **Lokale seeding + arrival** — een **echt nieuwe bezoeker** (1×/device via `takeFirstVisit`, niet bij refresh) krijgt 2–4 faked devs binnen ~50km van zichzelf (`ensureLocalAmbientPins`, eigen index, per-regio throttle 10m + **harde global cap 35**) + de kaart **landt op het dichtstbijzijnde kaartje** zodat je meteen sympathy/Good4U kunt tikken (`/api/whereami?seed=1` coarse IP-geo → `nearestPin` → focus). Prod-only (lokaal geen IP-headers)
+- 🌍 **Ambient down-devs** — wereldwijde floor (45) faked pins zodat de kaart bij binnenkomst altijd leeft (`lib/ambient.ts` + `ensureAmbientPins` in store, throttled via Redis NX-lock, gepipelined). Renderen exact als echte pins en hebben gevarieerde recovery-tijden (20–200m, backdated), maar tellen nooit mee in `KILLS`, `DOWN`, `REVIVED`, owner/leaderboard of admin — interne `ambient`-vlag lekt nooit naar de client
+- 📍 **Lokale seeding + arrival** — een **echt nieuwe bezoeker** (1×/device via `takeFirstVisit`, niet bij refresh) krijgt 2–4 faked devs binnen ~50km (`ensureLocalAmbientPins`, eigen index, per-regio throttle 10m + **harde global cap 35**). Desktop focust het dichtstbijzijnde kaartje; mobiel landt alleen in de regio zodat de hoofd-CTA vrij blijft. `/api/whereami?seed=1` gebruikt coarse IP-geo; prod-only zonder gesimuleerde headers
 - ⚡ **Schaal-proof map** — viewport-culling + `RENDER_CAP` (alleen on-screen markers in DOM, eigen/gefocuste pin altijd behouden); pin-animaties alléén op **verse** kills/resurrecties (statische halo default, korte self-stopping puls), backdated ambient devs komen rustig binnen (geen opening-explosie); Fireworks gecapt per update + alleen on-screen; **AutoFollowController verwijderd** (joeg de kaart weg). Houdt duizenden pins tegelijk aan.
 - 🔔 **Resurrectie-notificaties** — browser-notificatie ("You're resurrected, visit VibeKilled.rip to celebrate") op het exacte recover-moment; toestemming gevraagd ná een succesvolle pin-drop (`lib/notify.ts` + `ResurrectionNotify` in SessionPanel). Precieze timer (werkt in background-tab); closed-tab vereist later Web Push
 
@@ -97,14 +144,15 @@ Eerder (28 jun): wereldwijde **ambient "down devs"**-floor (kaart altijd gevuld)
 - `VIBEKILLED_DEV=1` / `NEXT_PUBLIC_VK_DEV=1` — **alleen lokaal** (.env.local), bypass lock + reset-knop
 
 ## ARCHITECTUUR (kort)
-- `src/lib/store.ts` — alle Redis-ops (pins=hash+TTL, zset-index self-prune, feed/events lists, counters, leaderboard, campfire-presence, tetris-stats)
+- `src/lib/store.ts` — alle Redis-ops (pins=hash+TTL, map-zset tot grace-expiry, aparte echte-active-zset tot `recoverAt`, feed/events, counters, lokale current/best streaks, cooldowns, reactie-dedupe, leaderboard, campfire-presence, tetris-stats)
 - `src/lib/moderation.ts` — links strippen + haatspeech weigeren
 - `src/lib/achievements.ts` — medals over meerdere metrics
-- API: `/api/pins`(+`/[id]`,`/react`), `/feed`, `/stats`, `/leaderboard`, `/me`, `/chat/join` (presence), `/presence`, `/tetris`, `/admin/stats`
+- API: `/api/pins`(+`/[id]`,`/react`), `/feed`, `/stats`, `/leaderboard`, `/me`, `/campfire`, `/presence`, `/tetris`, `/admin/stats`
 - `src/components/Tetris.tsx` — zelfstandige game-engine (pure helpers + 1 component), portal-overlay; `recordTetris()` in store (plays + globale + per-user high) + `/api/tetris`-route + `reportTetris()` client-fn
 - `src/components/ReactionNotify.tsx` — altijd-gemounte watcher die `fireReaction` afvuurt op inkomende sympathy/Good4U/🤝 (achtergrond-tab)
 
 ## ARCHIEF
+- 1 aug 2026 (live): systeemaudit — mobiele CTA direct en blijvend bereikbaar, korte-view modal/notificatie strakker, echte down/revived-cijfers, local-day current/best streaks, cooldown geankerd aan recoverAt, server-dedupe/fasecontrole en query/optimistic reparaties (zie `/plan/session-2026-08-01.md`)
 - 5 jul 2026 (sessie 5): systeem-brede opschoon/upgrade-pass — Globe of Pain v2 (twee-lagen ritme + eerlijke backdated tijden + full-height rails), resurrection-race/atomic pin-lock/ambient-admin-lek server-side gefixt, mobiele overlaps weg, 🎵 Now Playing vanaf CynicalSally-backend, KillModal kloktijd-picker ("back at 20:25"), ProviderDot/durLabel-dedupe + dead code weg, `/api/chat/join`→`/api/campfire` (zie `/plan/session-2026-07-05.md`)
 - 1 jul 2026 (sessie 3): eigen-card self-open (instant), reactie-notificaties, "X also behind the wall"-badge, admin geven→ontvangst-land + Tetris-high op leaderboard, StartupBar weg, **alle dode chat-code opgeruimd** (zie `/plan/session-2026-06-30.md`)
 - 30 jun 2026 (sessie 2): Campfire → arcade (volledig speelbare **Tetris** + LOLReads, chat verwijderd uit UI), admin Tetris-stats, StartupBar-widget in `<head>` (zie `/plan/session-2026-06-30.md`)

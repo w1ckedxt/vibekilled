@@ -39,7 +39,9 @@ export function MedalsPanel({ userId, className = "" }: { userId: string | null;
     gaveHandshake: me?.gaveHandshake ?? 0,
     comments: me?.comments ?? 0,
     downMinutes: me?.downMinutes ?? 0,
-    streak: me?.streak ?? 0,
+    // Streak medals are permanent: derive them from the all-time best, while
+    // the status strip below shows the genuinely current (expiring) streak.
+    streak: me?.bestStreak ?? 0,
   };
   const earned = new Set(earnedAchievements(snap).map((a) => a.id));
 
@@ -76,6 +78,14 @@ export function MedalsPanel({ userId, className = "" }: { userId: string | null;
         <Total value={snap.good4u} label="Good4U" color="text-gold" />
         <Total value={snap.sympathy} label="symp." color="text-emerald-400" />
         <Total value={me?.rank ?? "—"} label="rank" color="text-electric" prefix={me?.rank ? "#" : ""} />
+      </div>
+
+      <div className="mx-3 mb-3 flex items-center justify-center gap-2 rounded-lg bg-white/[0.035] px-2 py-1.5 text-[11px] text-white/45">
+        <span>🔥 current <b className="text-ember">{me?.streak ?? 0}d</b></span>
+        <span className="text-white/15">·</span>
+        <span>🏆 best <b className="text-gold">{me?.bestStreak ?? 0}d</b></span>
+        <span className="text-white/15">·</span>
+        <span>⏳ <b className="text-white/65">{me?.downMinutes ?? 0}m</b></span>
       </div>
 
       <button

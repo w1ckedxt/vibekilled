@@ -32,3 +32,18 @@ export function timeAgo(at: number, now: number): string {
   const h = Math.floor(m / 60);
   return `${h}h ago`;
 }
+
+/** Calendar-day key in the visitor's local timezone. `getTimezoneOffset()` is
+ * UTC-minus-local, so subtracting it turns the instant into local wall time. */
+export function localDayKey(at: number, timezoneOffsetMinutes = 0): string {
+  const safeOffset = Number.isFinite(timezoneOffsetMinutes)
+    ? Math.max(-840, Math.min(840, Math.round(timezoneOffsetMinutes)))
+    : 0;
+  return new Date(at - safeOffset * 60_000).toISOString().slice(0, 10);
+}
+
+/** Whole calendar days between two YYYY-MM-DD keys. */
+export function calendarDayDiff(later: string, earlier: string): number {
+  const diff = Date.parse(later) - Date.parse(earlier);
+  return Number.isFinite(diff) ? Math.round(diff / 86_400_000) : Number.POSITIVE_INFINITY;
+}

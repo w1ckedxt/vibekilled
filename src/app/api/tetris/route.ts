@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid body" }, { status: 400 });
   }
 
-  const userId = String(body.userId ?? "").trim();
+  const userId = String(body.userId ?? "").trim().slice(0, 64);
   if (!userId) return NextResponse.json({ ok: false }, { status: 200 });
 
   const counted = await recordTetris({

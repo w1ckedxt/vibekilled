@@ -88,7 +88,7 @@ function cullPins(
 // and the bottom sheet toggle. Computed once — a mid-session resize just gets
 // slightly conservative padding.
 const COMPACT = typeof window !== "undefined" && window.innerWidth < 640;
-const POPUP_PAD_TOP: [number, number] = COMPACT ? [12, 132] : [12, 60];
+const POPUP_PAD_TOP: [number, number] = COMPACT ? [12, 156] : [12, 60];
 const POPUP_PAD_BOTTOM: [number, number] = COMPACT ? [12, 140] : [12, 24];
 
 const PinMarker = memo(function PinMarker({
@@ -135,7 +135,7 @@ const PinMarker = memo(function PinMarker({
         autoClose={!mine}
         closeOnClick={!mine}
         maxWidth={mine ? 340 : 300}
-        minWidth={mine ? 300 : 0}
+        minWidth={mine ? (COMPACT ? 250 : 300) : 0}
         autoPanPaddingTopLeft={POPUP_PAD_TOP}
         autoPanPaddingBottomRight={POPUP_PAD_BOTTOM}
         className={mine ? "vk-mypopup" : undefined}

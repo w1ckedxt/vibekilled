@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="Sleevekit">
+  <rect x="2" y="2" width="92" height="92" rx="22" fill="#123d34"/>
+  <g transform="rotate(-12 48 48)" fill="none" stroke-linecap="round">
+    <path d="M75 22H37a13 13 0 1 0 0 26h22a13 13 0 1 1 0 26H21" stroke="#fff4dd" stroke-width="20"/>
+    <path d="M75 22H37a13 13 0 1 0 0 26h22a13 13 0 1 1 0 26H21" stroke="#e1532f" stroke-width="12"/>
+    <path d="M75 22H37a13 13 0 1 0 0 26h22a13 13 0 1 1 0 26H21" stroke="#ffc044" stroke-width="4"/>
+  </g>
+</svg>

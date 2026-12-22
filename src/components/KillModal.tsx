@@ -38,34 +38,26 @@ function minutesUntil(hm: string, now: number): number {
   return Math.min(1440, Math.max(5, diff));
 }
 
-export function KillModal({ open, onClose, onDrop }: { open: boolean; onClose: () => void; onDrop: (form: DropForm) => void }) {
+export function KillModal({ onClose, onDrop }: { onClose: () => void; onDrop: (form: DropForm) => void }) {
   const [provider, setProvider] = useState<ProviderId>("claude");
-  const [until, setUntil] = useState("--:--"); // local clock time you're back
-  const [share, setShare] = useState(false);
-  const [name, setNameState] = useState("");
+  const [until, setUntil] = useState(() => chipHM(Date.now(), 60)); // local clock time you're back
+  const [share, setShare] = useState(() => getShareLocation());
+  const [name] = useState(() => getName());
   const [message, setMessage] = useState("");
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   // Keeps the chips + "behind the wall" summary honest while the modal is open.
   const now = useNow(30_000);
 
-  useEffect(() => {
-    if (open) {
-      setNameState(getName());
-      setShare(getShareLocation());
-      setUntil(chipHM(Date.now(), 60)); // sensible default: back in ~an hour
-    }
-  }, [open]);
-
   // Ask for precise location only when the user opts in.
   useEffect(() => {
-    if (!share || !open) return;
+    if (!share) return;
     if (!("geolocation" in navigator)) return;
     navigator.geolocation.getCurrentPosition(
       (pos) => setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
       () => setCoords(null),
       { enableHighAccuracy: false, timeout: 6000, maximumAge: 600000 },
     );
-  }, [share, open]);
+  }, [share]);
 
   function toggleShare(on: boolean) {
     setShare(on);
@@ -89,18 +81,22 @@ export function KillModal({ open, onClose, onDrop }: { open: boolean; onClose: (
     onClose();
   }
 
-  if (!open) return null;
-
   return (
     <div className="fixed inset-0 z-[900] flex items-end justify-center sm:items-center" role="dialog" aria-modal>
       <div className="vk-backdrop-in absolute inset-0 bg-black/70 backdrop-blur-md" onClick={onClose} />
-      <div className="glass vk-modal-in relative z-10 w-full max-w-md rounded-t-2xl border border-coral/20 p-5 shadow-[0_30px_80px_-20px_rgba(255,94,91,0.45)] sm:rounded-2xl">
+      <div className="glass vk-modal-in relative z-10 max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-2xl border border-coral/20 p-4 shadow-[0_30px_80px_-20px_rgba(255,94,91,0.45)] sm:rounded-2xl sm:p-5">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-lg font-extrabold text-white">
             <span className="text-2xl" aria-hidden>💀</span>
             You hit the wall <span className="text-coral">:(</span>
           </h2>
-          <button onClick={onClose} className="text-white/40 hover:text-white" aria-label="Close">✕</button>
+          <button
+            onClick={onClose}
+            className="grid min-h-11 min-w-11 touch-manipulation place-items-center rounded-full text-white/40 hover:bg-white/5 hover:text-white"
+            aria-label="Close"
+          >
+            ✕
+          </button>
         </div>
 
         {/* Provider */}

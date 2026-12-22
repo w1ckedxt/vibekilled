@@ -1,0 +1,8 @@
+User-agent: *
+Disallow: /admin
+Disallow: /invites/
+Disallow: /mcp
+Allow: /api/status$
+Disallow: /api/
+
+Sitemap: https://vibekilled.rip/sitemap.xml

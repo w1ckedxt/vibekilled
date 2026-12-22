@@ -1,0 +1,94 @@
+/* The radio stays in place while the gateway above it updates. */
+.hero{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.receiver{
+  --pink:#ffb6d5;
+  display:flex;
+  align-items:center;
+  gap:clamp(16px,3vw,48px);
+  min-width:0;
+  padding:0 clamp(16px,2.4vw,36px);
+  border:1px solid #5b365c;
+  border-top:1px solid #a35484;
+  border-radius:0 0 20px 20px;
+  background:
+    radial-gradient(ellipse 32% 240% at 8% 30%,#8928545e,transparent),
+    linear-gradient(110deg,#301b38,#271b39 54%,#201a36);
+  box-shadow:inset 0 2px #ff8ec00c,0 8px 26px #07051830;
+}
+.receiver[data-audible]{border-top-color:#f488b9}
+#radio-power{display:flex;align-items:center;text-align:left;gap:17px;min-height:77px;min-width:0;border-radius:8px;flex:0 1 43%}
+#radio-power img{width:93px;height:auto;flex:none;margin-right:6px;filter:drop-shadow(0 3px 4px #160824aa)}
+.dial-key{
+  width:45px;height:45px;display:grid;place-items:center;flex:none;
+  background:var(--pink);color:#3a1032;border:1px solid #ffe3f1;border-radius:50%;
+  box-shadow:0 3px #943867,0 3px 17px #e733811f;transition:background .15s,transform .15s;
+}
+#radio-power:hover .dial-key{background:#ffdae7;transform:translateY(-1px)}
+#radio-power:active .dial-key{transform:translateY(2px);box-shadow:0 1px #943867}
+.receiver:not([data-active]) .pause-mark,.receiver[data-active] .play-mark,
+.receiver:not([data-muted]) .mute-mark,.receiver[data-muted] .sound-mark{display:none}
+.dial-copy{min-width:0;display:block;padding:9px 0}
+.dial-copy strong{display:flex;align-items:center;gap:10px;font:400 29px/1 var(--pixel);color:#ffdcf0;white-space:nowrap}
+#radio-track{display:block;font-size:14px;color:#dac6e2;line-height:1.35;overflow-wrap:anywhere}
+.tuner,.level,.levels{display:flex;align-items:center}
+.tuner{min-width:0;gap:14px;color:#ffaecf;flex:1}
+.tuner b{font:400 26px/1 var(--pixel);letter-spacing:1px}
+.tuner i{position:relative;flex:1;height:24px;
+  background:repeating-linear-gradient(90deg,#d184b8 0 2px,transparent 2px 40px) left center/100% 100% no-repeat,
+  repeating-linear-gradient(90deg,#a269ac 0 2px,transparent 2px 8px) left center/100% 45% no-repeat;
+  mask-image:linear-gradient(90deg,transparent,#000);
+}
+.tuner i:last-child{transform:scaleX(-1)}
+.levels{gap:2px;height:15px;align-items:flex-end}
+.levels i{display:block;height:100%;width:3px;background:#ff92c7;transform-origin:bottom}
+.levels i:first-child{height:42%}
+.levels i:nth-child(3){height:62%}
+.levels i:last-child{height:83%}
+.receiver:not([data-audible]) .levels{display:none}
+@media(prefers-reduced-motion:no-preference){
+  [data-audible] .levels i{animation:bounce-bars .42s ease-in-out infinite alternate}
+  [data-audible] .levels i:nth-child(2){animation-delay:-.42s;animation-duration:.52s}
+  [data-audible] .levels i:nth-child(3){animation-duration:.28s}
+  [data-audible] .levels i:last-child{animation-delay:-.3s}
+  @keyframes bounce-bars{0%{transform:scaleY(.28)}100%{transform:scaleY(1)}}
+}
+.level{flex:none}
+#radio-mute{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:#e2c6e7}
+#radio-mute:hover{color:white;background:#ffffff0b}
+#radio-volume{width:clamp(76px,8.5vw,110px);height:40px;accent-color:var(--pink);cursor:pointer;margin:0}
+body[data-radio-choice] .with-radio{display:none}
+.receiver+.columns{margin-top:24px}
+@media(max-width:980px){
+  #radio-power{flex-basis:57%;gap:13px}
+  #radio-power img{width:86px;margin-right:0}
+}
+@media(max-width:760px){
+  .receiver{gap:10px;padding:0 13px;border-radius:0 0 16px 16px}
+  #radio-power{flex:1;min-height:68px}
+  #radio-power img{width:76px}
+  .dial-copy strong{font-size:26px}
+  #radio-track{font-size:13px}
+  .tuner{display:none}
+  .receiver+.columns{margin-top:17px}
+}
+@media(max-width:540px){
+  .receiver{gap:6px;padding:0 9px 0 12px;position:relative}
+  #radio-power{gap:10px;min-height:66px}
+  #radio-power img{width:65px}
+  .dial-key{width:41px;height:41px}
+  .dial-key svg{width:21px}
+  .dial-copy{flex:1}
+  .dial-copy strong{font-size:25px;gap:6px}
+  #radio-track>span{display:none}
+  #radio-track{font-size:12px}
+  #radio-volume{display:none}
+  .receiver[data-active]:not([data-fixed]){padding-bottom:26px}
+  .receiver[data-active] #radio-volume{display:block;position:absolute;left:15px;bottom:2px;height:27px;width:calc(100% - 30px)}
+}
+@media(max-width:374px){
+  .receiver{padding-inline:7px;gap:2px}
+  #radio-power{gap:7px}
+  #radio-power img{width:50px}
+  .dial-copy strong{font-size:22px}
+  .levels{display:none}
+}

@@ -6,7 +6,7 @@ import { useFeed, useNow, usePins } from "@/lib/hooks";
 import { provider } from "@/lib/providers";
 import { flagEmoji } from "@/lib/geo";
 import { reactPin } from "@/lib/api";
-import { hasReacted, markReacted } from "@/lib/identity";
+import { hasReacted, markReacted, unmarkReacted } from "@/lib/identity";
 import { durLabel, timeAgo } from "@/lib/time";
 import { hashString } from "@/lib/hash";
 import type { FeedEvent, Pin } from "@/lib/types";
@@ -135,10 +135,10 @@ const FeedCard = memo(function FeedCard({
   const qc = useQueryClient();
 
   // Only OTHER downed devs get the "I hear you" handshake — never your own card.
-  const canShake = Boolean(ev.pinId) && !mine;
+  const canShake = Boolean(ev.pinId && pin && !pin.resurrected && pin.recoverAt > now) && !mine;
   const liveCount = pin?.handshake ?? 0;
-  const [optimistic, setOptimistic] = useState(0);
-  const shownCount = Math.max(liveCount, optimistic);
+  const [optimistic, setOptimistic] = useState<number | null>(null);
+  const shownCount = Math.max(liveCount, optimistic ?? 0);
   const [shaken, setShaken] = useState(() => (ev.pinId ? hasReacted(ev.pinId, "handshake") : false));
 
   async function shake(e: React.MouseEvent) {
@@ -148,11 +148,18 @@ const FeedCard = memo(function FeedCard({
     setOptimistic(liveCount + 1);
     markReacted(ev.pinId, "handshake");
     try {
-      await reactPin(ev.pinId, "handshake");
+      const result = await reactPin(ev.pinId, "handshake");
+      qc.setQueryData<Pin[]>(["pins"], (old) =>
+        (old ?? []).map((item) => (item.id === result.pin.id ? result.pin : item)),
+      );
       qc.invalidateQueries({ queryKey: ["feed"] });
       qc.invalidateQueries({ queryKey: ["pins"] });
+      qc.invalidateQueries({ queryKey: ["me"] });
+      setOptimistic(null);
     } catch {
-      /* optimistic */
+      unmarkReacted(ev.pinId, "handshake");
+      setShaken(false);
+      setOptimistic(null);
     }
   }
 

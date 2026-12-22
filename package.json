@@ -1,32 +1,27 @@
 {
   "name": "vibekilled",
-  "version": "0.1.0",
+  "version": "2.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint"
-  },
-  "dependencies": {
-    "@tanstack/react-query": "^5.101.1",
-    "@upstash/redis": "^1.38.0",
-    "leaflet": "^1.9.4",
-    "nanoid": "^5.1.16",
-    "next": "16.2.9",
-    "react": "19.2.4",
-    "react-dom": "19.2.4",
-    "react-leaflet": "^5.0.0"
+    "dev": "npm run site && wrangler dev --local --ip 127.0.0.1 --port 5198 --local-upstream 127.0.0.1:5198 --env-file .dev.vars.example --test-scheduled",
+    "start": "npm run dev",
+    "site": "node scripts/build.mjs",
+    "types": "wrangler types worker/env.d.ts --include-runtime=false",
+    "typecheck": "tsc -p worker && tsc -p tsconfig.json",
+    "lint": "npm run typecheck",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "build": "npm run typecheck && npm run site && wrangler deploy --dry-run",
+    "test:browser": "node tests/browser.mjs && node tests/radio.mjs && node tests/discovery.mjs && node tests/gifs.mjs",
+    "deploy": "npm run build && npm test && wrangler deploy"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4",
-    "@types/leaflet": "^1.9.21",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^9",
-    "eslint-config-next": "16.2.9",
-    "tailwindcss": "^4",
-    "typescript": "^5"
+    "@cloudflare/workers-types": "5.20261217.1",
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261210.0",
+    "playwright-core": "1.66.0",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "wrangler": "4.174.0"
   }
 }

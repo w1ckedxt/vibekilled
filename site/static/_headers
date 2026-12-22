@@ -1,0 +1,17 @@
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'
+/admin.html
+  X-Robots-Tag: noindex
+  Cache-Control: private, no-store
+/fonts/*
+  Cache-Control: public, max-age=604800
+/art/*
+  Cache-Control: public, max-age=3600
+/icons/*
+  Cache-Control: public, max-age=604800
+/card/*
+  Cache-Control: public, max-age=86400

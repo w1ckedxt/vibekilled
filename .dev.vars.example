@@ -1,0 +1,6 @@
+# Disposable local keys for npm run dev. Keep Telegram disabled.
+ADMIN_TOKEN=local-preview-only
+SESSION_KEY=local-preview-only-not-a-real-secret-key
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
+INDEXNOW_KEY=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

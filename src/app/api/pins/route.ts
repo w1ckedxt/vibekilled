@@ -32,6 +32,7 @@ interface Body {
   lng?: number;
   shareLocation?: boolean;
   message?: string;
+  timezoneOffsetMinutes?: number;
 }
 
 function ipCoords(req: NextRequest): { lat: number; lng: number } | null {
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid body" }, { status: 400 });
   }
 
-  const userId = (body.userId ?? "").trim();
+  const userId = (body.userId ?? "").trim().slice(0, 64);
   if (!userId) return NextResponse.json({ error: "Missing userId" }, { status: 400 });
 
   const provider = (body.provider ?? "other") as ProviderId;
@@ -66,6 +67,10 @@ export async function POST(req: NextRequest) {
   if (!Number.isFinite(recoveryMinutes) || recoveryMinutes < 1 || recoveryMinutes > 1440) {
     return NextResponse.json({ error: "recoveryMinutes must be 1–1440" }, { status: 400 });
   }
+  const timezoneOffsetMinutes = Math.max(
+    -840,
+    Math.min(840, Math.round(Number(body.timezoneOffsetMinutes) || 0)),
+  );
 
   // Anti-abuse: you can only have one active wall at a time. You must wait out
   // your own recovery timer before logging another. (Bypassed in dev mode.)
@@ -121,7 +126,18 @@ export async function POST(req: NextRequest) {
   const message = moderated.text;
 
   try {
-    const result = await createPin({ userId, provider, lat, lng, recoveryMinutes, name, message, place, country });
+    const result = await createPin({
+      userId,
+      provider,
+      lat,
+      lng,
+      recoveryMinutes,
+      name,
+      message,
+      place,
+      country,
+      timezoneOffsetMinutes,
+    });
     return NextResponse.json(result, { status: 201 });
   } catch (e) {
     const code = (e as { code?: string }).code;

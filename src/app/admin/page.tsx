@@ -45,7 +45,9 @@ export default function AdminPage() {
 
   useEffect(() => {
     const t = getCookie(COOKIE);
-    if (t) setToken(t);
+    if (!t) return;
+    const first = setTimeout(() => setToken(t), 0);
+    return () => clearTimeout(first);
   }, []);
 
   const load = useCallback(async (t: string) => {
@@ -73,9 +75,12 @@ export default function AdminPage() {
 
   useEffect(() => {
     if (!token) return;
-    load(token);
+    const first = setTimeout(() => void load(token), 0);
     const i = setInterval(() => load(token), 10000);
-    return () => clearInterval(i);
+    return () => {
+      clearTimeout(first);
+      clearInterval(i);
+    };
   }, [token, load]);
 
   function submit() {

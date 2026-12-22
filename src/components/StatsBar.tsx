@@ -4,8 +4,8 @@ import { useStats } from "@/lib/hooks";
 
 function Stat({ value, label, emoji, color }: { value: number; label: string; emoji: string; color: string }) {
   return (
-    <div className="flex flex-col items-center px-2 sm:px-3">
-      <span className={`font-mono text-sm font-bold tabular-nums sm:text-base ${color}`}>
+    <div className="flex flex-col items-center px-1 sm:px-3">
+      <span className={`font-mono text-xs font-bold tabular-nums sm:text-base ${color}`}>
         <span className="mr-0.5 sm:hidden">{emoji}</span>
         {value.toLocaleString()}
       </span>

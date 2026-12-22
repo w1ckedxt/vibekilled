@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#100f20">
+  <title>Dashboard · VibeKilled.rip</title>
+  <link rel="icon" href="/ghost.svg">
+  <link rel="stylesheet" href="/admin.css">
+  <script type="module" src="/admin.js"></script>
+</head>
+<body>
+<header class="wrap">
+  <a class="brand" href="/"><img src="/ghost.svg" width="36" height="36" alt="">VibeKilled<span>.rip</span></a>
+  <nav><a href="/">Naar de site</a><button id="logout" hidden>Uitloggen</button></nav>
+</header>
+<main class="wrap">
+  <form id="login" class="panel" method="post" hidden>
+    <img src="/art/logbook.svg" width="115" height="62" alt="">
+    <h1>Dashboard</h1>
+    <label for="key">Beheersleutel</label>
+    <input required id="key" type="password" maxlength="512" autocomplete="current-password">
+    <button class="gate-button open">Inloggen</button>
+    <p id="login-error" role="alert"></p>
+  </form>
+  <section id="dashboard" hidden>
+    <div class="top">
+      <h1>Dashboard</h1>
+      <button id="refresh" title="Vernieuwen"><span id="sync"></span> ↻</button>
+    </div>
+    <p class="note">De dag begint om 00.00 UTC. Online telt browsers die in de laatste 90 seconden actief waren. Deze browser telt niet mee.</p>
+    <div id="kpis"></div>
+    <div class="grid">
+      <section class="panel wide" id="live" hidden>
+        <h2>Nu in de kamer</h2>
+        <div id="live-info"></div>
+        <div id="post-links"></div>
+        <div id="moderation"></div>
+      </section>
+      <section class="panel">
+        <h2>Bezoekers per dag</h2>
+        <div id="week"></div>
+        <h3>Vandaag per uur · UTC</h3>
+        <div id="hours"></div>
+      </section>
+      <section class="panel">
+        <h2>Recente activiteit</h2>
+        <div class="scroll" id="events"></div>
+      </section>
+      <section class="panel">
+        <h2>Herkomst vandaag</h2>
+        <div class="split"><div><h3>Via</h3><div id="referrals"></div></div>
+        <div id="countries" class="scroll"></div></div>
+        <h3>Weergaven per statuspagina</h3><div id="pages"></div>
+      </section>
+      <section class="panel">
+        <h2>Projectkaarten</h2>
+        <div id="projects"></div>
+        <p class="note">Vandaag geteld zodra minstens de helft van een kaart in beeld komt, één keer per paginaweergave.</p>
+      </section>
+      <section class="panel">
+        <h2 class="station-title"><img src="/art/flamingo.webp" alt="" width="58" height="39"> Radio Flamingo</h2>
+        <div id="radio-stats"></div>
+        <p class="note">Een browser die op beide plekken luistert telt één keer in het totaal. Een stil tabblad telt niet mee.</p>
+        <h3>Acties vandaag</h3><div id="actions"></div>
+        <h3>Alle afgesloten kamers</h3><div id="totals"></div>
+      </section>
+      <section class="panel">
+        <h2>Storingsmeldingen</h2>
+        <p class="note" id="last-check"></p>
+        <div id="sensors"></div>
+        <h3>OutreachEngine · privé</h3>
+        <div id="telegram"></div>
+        <button class="more" id="check-channel">Controleer de verbinding</button>
+        <p id="channel-result" role="status" class="note">Deze controle stuurt geen bericht.</p>
+        <h3>Uitnodigingen van Dead@VibeKilled.rip</h3>
+        <div id="invitations"></div>
+        <p class="note">Uitnodigingen tellen zodra de maildienst ze accepteert. De adressen blijven privé.</p>
+      </section>
+    </div>
+    <p class="note privacy">De statistieken per dag verdwijnen na maximaal acht dagen. Alleen de totalen van gatherings blijven bewaard. Chatberichten verdwijnen zodra de kamer sluit.</p>
+  </section>
+  <div id="toast" role="status" hidden></div>
+  <p id="loading" role="status">Dashboard laden…</p>
+  <noscript>Schakel JavaScript in om dit dashboard te bekijken.</noscript>
+</main>
+</body></html>

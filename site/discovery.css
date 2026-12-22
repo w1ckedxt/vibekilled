@@ -1,0 +1,59 @@
+[data-service] h1{font-size:clamp(48px,5.5vw,76px)}
+[data-service] #hero-text{width:46%}
+[data-service] #hero-text p{max-width:min(438px,97%)}
+.invite-jump,.guide a,.guide-action,.docs a{color:var(--violet);font-weight:650;text-decoration:underline;text-decoration-color:#bea6ff73;text-underline-offset:3px}
+.invite-jump{font-size:14px;text-shadow:0 1px 5px #0e0720}
+.invite-jump:hover,.guide a:hover,.guide-action:hover,.docs a:hover{color:white}
+.guide{margin:4px 0 25px;padding:0 0 20px;border-bottom:1px solid var(--edge)}
+.guide h2{font-size:36px;text-wrap:pretty;line-height:1}
+.guide p,.docs p,.docs dd{color:#d7d1ec;font-size:15px;line-height:1.55;margin-top:12px}
+.guide p:nth-of-type(2){color:var(--amber)}
+.guide-action{text-align:left}
+#invite{display:flex;align-items:center;justify-content:space-between;gap:12px 22px;flex-wrap:wrap;padding:16px 0 17px;border-bottom:1px solid var(--edge)}
+#invite h2{font-size:28px;line-height:1.1}
+#invite p{font-size:13px;margin-top:4px;color:#c4bfd9}
+#invite-form{display:flex;gap:8px;align-items:center;max-width:100%;min-width:0}
+#invite-form select,#invite-form input,#invite-form button{min-height:44px;padding:9px 13px;border-radius:9px;font:inherit;font-weight:550;font-size:15px;background:#1a182f;border:1px solid #49425f;color:#f5f2ff;min-width:0}
+#invite-form select{cursor:pointer;padding-right:6px}
+#invite-form select:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+#invite-form button{background:var(--violet);color:#211a34;font-weight:750;border-color:#cfbdff;white-space:nowrap;box-shadow:0 3px #53417e}
+#invite-form button:hover{background:#d6c6ff}
+#invite-form button:disabled{opacity:.6}
+#invite-form .trap{position:absolute;left:-10000px;overflow:hidden;height:1px;width:1px}
+#invite #invite-message:not(:empty){font-size:14px;max-width:480px;color:var(--amber)}
+#invite-message:empty{display:none}
+.docs{max-width:720px;padding:24px 0 88px}
+.docs h1{font-size:clamp(48px,7vw,78px)}
+.docs h2{margin-top:34px}
+.docs p,.docs dd,.docs li{font-size:16px;line-height:1.65}
+.docs code,.docs pre,.docs dt{font-family:ui-monospace,Menlo,monospace;font-size:.92em;color:#e5dcff}
+.docs dt{margin-top:16px;color:var(--mint)}
+.docs dd{margin:4px 0 0}
+.docs ul{padding:10px 24px}
+.docs li{padding-block:3px}
+.docs pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;border:1px solid var(--edge);background:var(--panel);padding:16px;border-radius:10px}
+.docs .gate-button{margin-top:22px}
+@media(min-width:761px) and (max-width:1070px){
+  #invite-form{flex:1 1 415px}
+  #invite-form input{flex:1}
+  #invite>div{flex:1 1 288px}
+  .guide h2{font-size:32px}
+  [data-service] #hero-text{width:46%;padding-block:22px}
+}
+@media(max-width:760px){
+  [data-service] #hero-text{width:auto}
+  [data-service] h1{font-size:clamp(44px,11vw,61px)}
+  .guide h2{font-size:32px}
+  #invite-form{width:100%}
+  #invite-form input{flex:1}
+  #invite-form input,#invite-form select{font-size:16px}
+}
+@media(max-width:555px){
+  #invite-form{display:grid;grid-template-columns:1fr auto;gap:8px}
+  #invite-form input{grid-column:1/-1;grid-row:1;width:100%}
+  #invite-form select{grid-row:2;width:100%}
+  #invite-form button{padding-inline:19px}
+  #invite h2{font-size:26px}
+  [data-service] .entrance{gap:12px}
+  .invite-jump{font-size:13px}
+}

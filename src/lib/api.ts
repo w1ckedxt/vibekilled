@@ -54,6 +54,8 @@ export interface CreatePayload {
   lat?: number;
   lng?: number;
   message?: string;
+  /** Browser `Date#getTimezoneOffset()`, used only for calendar-day streaks. */
+  timezoneOffsetMinutes: number;
 }
 
 export interface CreateResponse {
@@ -114,7 +116,13 @@ export async function reportTetris(payload: {
 }
 
 export async function fetchMe(userId: string): Promise<MeStats> {
-  return jsonOrThrow<MeStats>(await fetch(`/api/me?userId=${encodeURIComponent(userId)}`, { cache: "no-store" }));
+  const timezoneOffsetMinutes = new Date().getTimezoneOffset();
+  return jsonOrThrow<MeStats>(
+    await fetch(
+      `/api/me?userId=${encodeURIComponent(userId)}&timezoneOffsetMinutes=${timezoneOffsetMinutes}`,
+      { cache: "no-store" },
+    ),
+  );
 }
 
 export async function sendHeartbeat(userId: string): Promise<number> {
@@ -130,14 +138,21 @@ export async function sendHeartbeat(userId: string): Promise<number> {
   }
 }
 
-export async function reactPin(id: string, action: "good4u" | "sympathy" | "handshake" | "view"): Promise<Pin> {
-  return (
-    await jsonOrThrow<{ pin: Pin }>(
-      await fetch(`/api/pins/${id}/react`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, userId: getUserId() }),
-      }),
-    )
-  ).pin;
+export interface ReactResponse {
+  pin: Pin;
+  /** False when the server rejected a duplicate, self, or wrong-phase reaction. */
+  counted: boolean;
+}
+
+export async function reactPin(
+  id: string,
+  action: "good4u" | "sympathy" | "handshake" | "view",
+): Promise<ReactResponse> {
+  return jsonOrThrow<ReactResponse>(
+    await fetch(`/api/pins/${id}/react`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, userId: getUserId() }),
+    }),
+  );
 }

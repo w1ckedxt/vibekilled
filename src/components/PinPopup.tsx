@@ -6,7 +6,7 @@ import type { Pin } from "@/lib/types";
 import { provider } from "@/lib/providers";
 import { flagEmoji } from "@/lib/geo";
 import { reactPin } from "@/lib/api";
-import { hasReacted, markReacted } from "@/lib/identity";
+import { hasReacted, markReacted, unmarkReacted } from "@/lib/identity";
 import { formatCountdown, timeAgo } from "@/lib/time";
 import { useNow, useStats } from "@/lib/hooks";
 import { CountUp } from "./CountUp";
@@ -36,7 +36,7 @@ function MyStoneCard({ pin }: { pin: Pin }) {
   const glow = meta.glow;
 
   return (
-    <div className="vk-mine-reveal relative w-[300px] font-sans text-[#e8e8ea]">
+    <div className="vk-mine-reveal relative w-[min(300px,calc(100vw-76px))] font-sans text-[#e8e8ea]">
       {/* Ambient provider halo bleeding down from the top — this is what makes the
           card feel alive and personal instead of a flat grey box. */}
       <div
@@ -155,7 +155,7 @@ function VisitorCard({ pin }: { pin: Pin }) {
   const waiting = stats?.active ?? 0;
   const qc = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
-  const [local, setLocal] = useState({ good4u: pin.good4u, sympathy: pin.sympathy });
+  const [optimistic, setOptimistic] = useState<{ action: "good4u" | "sympathy"; value: number } | null>(null);
   const remaining = pin.recoverAt - now;
   const resurrected = pin.resurrected || remaining <= 0;
   const flag = flagEmoji(pin.country);
@@ -164,17 +164,29 @@ function VisitorCard({ pin }: { pin: Pin }) {
     if (busy || hasReacted(pin.id, action)) return;
     setBusy(action);
     markReacted(pin.id, action);
-    setLocal((s) => ({ ...s, [action]: s[action] + 1 }));
+    setOptimistic({ action, value: pin[action] + 1 });
     try {
-      await reactPin(pin.id, action);
+      const result = await reactPin(pin.id, action);
+      qc.setQueryData<Pin[]>(["pins"], (old) =>
+        (old ?? []).map((item) => (item.id === result.pin.id ? result.pin : item)),
+      );
+      qc.setQueryData(["pin", result.pin.id], result.pin);
       qc.invalidateQueries({ queryKey: ["pins"] });
       qc.invalidateQueries({ queryKey: ["feed"] });
+      qc.invalidateQueries({ queryKey: ["me"] });
+      qc.invalidateQueries({ queryKey: ["leaderboard"] });
     } catch {
-      /* optimistic */
+      // The server never confirmed it: restore both the visible tally and the
+      // local dedupe bit so a flaky connection does not eat the user's action.
+      unmarkReacted(pin.id, action);
     } finally {
+      setOptimistic(null);
       setBusy(null);
     }
   }
+
+  const shownGood4u = optimistic?.action === "good4u" ? Math.max(pin.good4u, optimistic.value) : pin.good4u;
+  const shownSympathy = optimistic?.action === "sympathy" ? Math.max(pin.sympathy, optimistic.value) : pin.sympathy;
 
   return (
     <div className="vk-fadeup min-w-[220px] max-w-[250px] font-sans text-[#e8e8ea]">
@@ -238,23 +250,23 @@ function VisitorCard({ pin }: { pin: Pin }) {
         {resurrected ? (
           <button
             onClick={() => send("good4u")}
-            disabled={hasReacted(pin.id, "good4u")}
+            disabled={busy !== null || hasReacted(pin.id, "good4u")}
             className="w-full rounded-lg bg-gold/15 px-2 py-2.5 text-[13px] font-bold text-gold transition hover:bg-gold/25 disabled:opacity-40"
           >
-            💛 Good4U · <CountUp value={local.good4u} />
+            💛 Good4U · <CountUp value={shownGood4u} />
           </button>
         ) : (
           <button
             onClick={() => send("sympathy")}
-            disabled={hasReacted(pin.id, "sympathy")}
+            disabled={busy !== null || hasReacted(pin.id, "sympathy")}
             className="w-full rounded-lg bg-emerald-500/15 px-2 py-2.5 text-[13px] font-bold text-emerald-400 transition hover:bg-emerald-500/25 disabled:opacity-40"
           >
-            🫂 Extend Sympathy · <CountUp value={local.sympathy} />
+            🫂 Extend Sympathy · <CountUp value={shownSympathy} />
           </button>
         )}
       </div>
 
-      <Tally good4u={local.good4u} sympathy={local.sympathy} handshake={pin.handshake} views={pin.views} />
+      <Tally good4u={shownGood4u} sympathy={shownSympathy} handshake={pin.handshake} views={pin.views} />
     </div>
   );
 }

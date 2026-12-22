@@ -105,7 +105,12 @@ export interface UserStats {
   gaveHandshake: number;
   comments: number;
   downMinutes: number;
+  /** Consecutive local calendar days with a logged wall; 0 once the streak expires. */
   streak: number;
+  /** Highest wall streak ever reached, used for permanent streak medals. */
+  bestStreak: number;
+  /** Earliest server-authorized next drop, or null when no cooldown is active. */
+  cooldownUntil: number | null;
 }
 
 export type AdminEventType =

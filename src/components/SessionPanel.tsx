@@ -17,11 +17,9 @@ import { diagnosis } from "@/lib/lore";
 export function SessionPanel({
   myPinId,
   onClear,
-  onLogAnother,
 }: {
   myPinId: string;
   onClear: () => void;
-  onLogAnother: () => void;
 }) {
   const { data: pin, isFetched } = useMyPin(myPinId);
   const now = useNow();
@@ -64,10 +62,10 @@ export function SessionPanel({
           <div className="text-2xl font-bold text-gold">✨ You&apos;re alive ✨</div>
           <p className="mt-1 text-[13px] text-white/55">The quota gods have shown mercy.</p>
           <button
-            onClick={onLogAnother}
-            className="mt-3 w-full rounded-xl bg-coral py-2.5 text-sm font-bold text-black transition hover:brightness-110"
+            onClick={onClear}
+            className="mt-3 w-full rounded-xl border border-white/10 bg-white/[0.06] py-2.5 text-sm font-bold text-white/75 transition hover:bg-white/[0.1] hover:text-white"
           >
-            Hit it again? 🪦
+            Close this stone
           </button>
         </div>
       ) : (

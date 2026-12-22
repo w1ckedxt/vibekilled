@@ -52,10 +52,13 @@ export function usePresence(): number {
 }
 
 export function useMyPin(id: string | null) {
+  const temporary = Boolean(id?.startsWith("tmp_"));
   return useQuery({
     queryKey: ["pin", id],
     queryFn: () => fetchPin(id as string),
-    enabled: Boolean(id),
+    // An optimistic drop is already seeded in the cache. Never poll its local
+    // tmp id (which can only 404) while the real POST is still reconciling.
+    enabled: Boolean(id) && !temporary,
     refetchInterval: 3000,
     // Keep polling YOUR pin even when the tab is backgrounded, so incoming
     // sympathy / Good4U can fire a browser notification while you're off coding.

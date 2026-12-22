@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
   let userId = "";
   try {
-    userId = String((await req.json()).userId ?? "").trim();
+    userId = String((await req.json()).userId ?? "").trim().slice(0, 64);
   } catch {
     return NextResponse.json({ error: "invalid", message: "Invalid body" }, { status: 400 });
   }

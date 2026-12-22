@@ -1,0 +1,55 @@
+// Test entrypoint only. Wrangler deploys worker/index.ts and has no simulation route.
+import service from '../worker/index';
+import { monitor, roomName } from '../worker/monitor';
+import { simulated } from './simulation';
+import { interpret } from '../worker/sources';
+import { type Health } from '../shared/model';
+import { Invitations as Mailbox } from '../worker/invitations';
+export { Monitor, Gathering, Visits } from '../worker/index';
+export class Invitations extends Mailbox {
+  expireLocalRequests(){
+    if(this.env.TELEGRAM_BOT_TOKEN!=='unit-test-only')throw Error('Local test only');
+    this.ctx.storage.sql.exec('UPDATE pending SET created=?',Date.now()-86400_001);
+  }
+  protected override async deliver(message:EmailMessageBuilder){
+    if(this.env.TELEGRAM_BOT_TOKEN!=='unit-test-only')throw Error('Local test only');
+    // Validate the actual local Cloudflare binding too, then make the message available to the tests.
+    await super.deliver(message);
+    const r=await fetch('https://mail.test/outbox',{method:'POST',body:JSON.stringify(message)});
+    if(!r.ok)throw Error('Simulated mail failure');
+  }
+}
+export default {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext) {
+    const url = new URL(req.url);
+    if (url.pathname === '/_expire-confirmations') {
+      await (env.INVITES as DurableObjectNamespace<Invitations>).getByName('opt-in-v1').expireLocalRequests();
+      return Response.json({ok:true});
+    }
+    if (url.pathname === '/_pause') {
+      const m = monitor(env);
+      const now = Number(url.searchParams.get('at'));
+      if(now) await m.apply(simulated(now,false),now,{'https://status.mistral.ai':Number(url.searchParams.get('until'))});
+      return Response.json(await m.feedPauses());
+    }
+    if (url.pathname === '/_rehearsal') {
+      const now = Number(url.searchParams.get('at'));
+      await monitor(env,true).apply(simulated(now, url.searchParams.has('partial')), now);
+      return Response.json(await monitor(env,true).board());
+    }
+    if (url.pathname === '/_sample') {
+      const t = Number(url.searchParams.get('at')) || Date.now();
+      const readings = interpret({},t).map(({id,signals}) => {
+        const state = (url.searchParams.get(id) || 'up') as Health;
+        return {id,state,signals: signals.map(s => ({ ...s, state }))};
+      });
+      await monitor(env).apply(readings, t);
+      return Response.json(await monitor(env).board());
+    }
+    if (url.pathname === '/_review') {
+      const n = Number(url.searchParams.get('n'));
+      return Response.json(await env.ROOM.getByName(roomName(n)).review());
+    }
+    return service.fetch(req,env,ctx);
+  }
+};

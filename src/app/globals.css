@@ -90,7 +90,7 @@ body {
    scrolling here scrolls the card, not the map. */
 .vk-mypopup .leaflet-popup-content {
   margin: 12px 12px !important;
-  width: 300px !important;
+  width: min(300px, calc(100vw - 76px)) !important;
   max-height: 70vh;
   overflow-y: auto;
   overflow-x: hidden;
