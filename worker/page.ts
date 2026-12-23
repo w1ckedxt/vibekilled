@@ -122,7 +122,7 @@ ${close}<img src="/ghost.svg" width="45" height="45" alt=""><h2 id="help-title">
 <p>After two checks without an outage we close the room, stop music started in the chat and clear the messages. We also close if the outage goes unconfirmed for ten minutes. The log keeps the times and counts.</p>
 <h3>Privacy</h3>
 <p>Invitations are optional. Confirming an address sets its service choice. We keep it separately from chat until you unsubscribe. Unconfirmed requests expire after a day. You can always join without email.</p>
-<p>A first-party cookie lasting one day helps count a browser once per gathering. We use country estimates from Cloudflare, never your precise location. The studio sees visit and listener counts, referral categories and clicks for up to eight days. No advertising trackers. This independent site is unaffiliated with the services shown.</p>
+<p>A first-party cookie lasting one day helps count a browser once per gathering. Cloudflare estimates your country and nearest town from your connection, never your precise location. For up to eight days the studio sees visits with that estimate, how long they lasted, listener counts, referral categories and clicks. No advertising trackers. This independent site is unaffiliated with the services shown.</p>
 </div></dialog>
 <dialog id="archive" aria-labelledby="archive-title"><div class="dialog-body">${close}
 <h2 id="archive-title">Gathering log</h2><p id="archive-count"></p><div id="entries"></div>

@@ -103,6 +103,11 @@ try {
     await p.locator('#invitations .pair').first().waitFor();
     assert.deepEqual(await p.locator('#invitations b').allTextContents(),['0','0','–','1','0']);
     assert.match(await p.locator('#referrals').innerText(),/ChatGPT/);
+    // Leaving the page for the dashboard was reported, so the time spent there is known.
+    await get('/_pass?ms=120000');
+    await p.locator('#refresh').click();
+    await p.locator('#events .stay').first().waitFor();
+    assert.match(await p.locator('#events .stay').first().innerText(),/^Weer weg om [\d:]+ · \d+ (s|min \d+ s) gebleven$/);
     assert.equal(await p.locator('#pages .pair').filter({hasText:'Codex'}).locator('b').textContent(),'2');
     assert.doesNotMatch(await p.locator('#dashboard').innerText(),/reader@example/);
     await sizes(p,320);

@@ -42,7 +42,9 @@ main.wrap{padding-bottom:50px}
 #countries{max-height:260px}
 .event{gap:10px;font-size:14px}
 time,.event small{font-size:13px;color:var(--dusk)}
-.event small{margin-left:auto}
+.event small{margin-left:auto;text-align:right}
+.stay{margin:-4px 0 8px;font-size:13px;color:var(--dusk)}
+.stay+.event{border-top:1px solid var(--rule)}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;text-align:right;margin-bottom:16px}
 th{color:var(--violet);font-size:14px}
 td,th{padding:9px 0;border-bottom:1px solid var(--rule)}

@@ -1,7 +1,7 @@
 import { monitor, roomName } from './monitor';
 import { sample } from './sources';
 import { fetchReports } from './reports';
-import { cookie, country, network, session, sign } from './auth';
+import { cookie, country, network, place, session, sign } from './auth';
 import { actions, dateOf, visits } from './visits';
 import { json, readJson, record } from './http';
 import { admin } from './admin';
@@ -105,7 +105,7 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext) {
         (state.where!=='home'&&state.where!=='room'&&state.where!==null))return json({error:'Invalid radio status'},400);
       radio={tab:await sign(env,key+':radio:'+state.tab),seq:state.seq,where:state.where};
     }
-    const saved=visits(env,now).record(key,country(req),typeof body.channel==='string'?body.channel:'Direct',body.action,radio,
+    const saved=visits(env,now).record(key,{country:country(req),place:place(req)},typeof body.channel==='string'?body.channel:'Direct',body.action,radio,
       body.action==='view'?serviceId(body.landing):undefined);
     if(radio)await saved;
     else ctx.waitUntil(saved);

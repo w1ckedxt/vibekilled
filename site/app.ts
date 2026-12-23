@@ -252,6 +252,7 @@ window.setInterval(()=>{if(!document.hidden)void news();},300000);
 window.setInterval(updateTime,1000);
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden){heartbeat();void refresh();}
+  else if(!audio.where)track('leave');
 });
 window.addEventListener('pageshow',e=>{if(e.persisted)void refresh();});
 window.addEventListener('online',()=>void refresh());

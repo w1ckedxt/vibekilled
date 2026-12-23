@@ -22,6 +22,8 @@ const refresh = byId<HTMLButtonElement>('refresh');
 const format = (n: number) => n.toLocaleString('nl-NL');
 const label = (code: string) => code ? flag(code)+' '+escape(code) : 'Onbekend';
 const clock = (at: number) => new Date(at).toLocaleTimeString('nl-NL', {timeZone:'UTC'});
+const spent = (seconds: number) => seconds<60?seconds+' s':seconds<3600?Math.floor(seconds/60)+' min '+seconds%60+' s':
+  Math.floor(seconds/3600)+' u '+Math.floor(seconds/60)%60+' min';
 const stamp = (at: number) => new Date(at).toLocaleString('nl-NL', {
   timeZone:'UTC',day:'numeric', month:'short',hour:'2-digit', minute:'2-digit',
 });
@@ -74,7 +76,8 @@ function render({board,traffic,week,totals,current,telegram,mail}:AdminData) {
     return '<div title="'+hint+'" aria-label="'+hint+'"><i style="height:'+count*100/hourlyMax+'%"></i><span>'+(i%4?'':i)+'</span></div>';
   }).join(''));
   fill('events',traffic.recent.length ? traffic.recent.map(event=>
-    '<div class="event"><time>'+clock(event.time)+'</time><span>'+flag(event.country)+'</span><span>'+actionName(event.action)+'</span><small>'+escape(event.channel)+'</small></div>'
+    '<div class="event"><time>'+clock(event.time)+'</time><span>'+flag(event.country)+'</span><span>'+actionName(event.action)+'</span><small>'+[event.place,event.channel].filter(Boolean).map(escape).join(' · ')+'</small></div>'+
+    (event.stay?'<p class="stay">Weer weg om '+clock(event.stay.end)+' · '+(event.stay.seconds?spent(event.stay.seconds):'kort')+' gebleven</p>':'')
   ).join('') : empty('Hier verschijnen de laatste 25 acties zodra iemand de site bezoekt.'));
   fill('countries',traffic.countries.length?table(['Land','Nu','Dag'],traffic.countries.map(row=>
     [label(row.country),row.online,row.visitors])):empty('Nog geen bezoeken.'));

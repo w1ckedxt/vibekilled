@@ -5,7 +5,26 @@ import { simulated } from './simulation';
 import { interpret } from '../worker/sources';
 import { type Health } from '../shared/model';
 import { Invitations as Mailbox } from '../worker/invitations';
-export { Monitor, Gathering, Visits } from '../worker/index';
+import { Visits as Counter, visits } from '../worker/visits';
+export { Monitor, Gathering } from '../worker/index';
+export class Visits extends Counter {
+  // Let time pass for the visits of today.
+  rewind(ms:number){
+    if(this.env.TELEGRAM_BOT_TOKEN!=='unit-test-only')throw Error('Local test only');
+    this.ctx.storage.sql.exec('UPDATE stays SET seen=seen-?',ms);
+    this.ctx.storage.sql.exec('UPDATE visitors SET seen=seen-? WHERE seen>0',ms);
+    this.ctx.storage.sql.exec('UPDATE activity SET time=time-?',ms);
+  }
+  // The activity table as it was before 23 December 2026, with one action in it.
+  restoreOldActivity(){
+    if(this.env.TELEGRAM_BOT_TOKEN!=='unit-test-only')throw Error('Local test only');
+    this.ctx.storage.sql.exec(`DROP TABLE activity;
+      CREATE TABLE activity(id INTEGER PRIMARY KEY, time INTEGER, action TEXT, country TEXT, channel TEXT);
+      INSERT INTO activity(time,action,country,channel) VALUES(1766000000000,'view','NL','Direct')`);
+    this.prepare();
+    this.prepare();
+  }
+}
 export class Invitations extends Mailbox {
   expireLocalRequests(){
     if(this.env.TELEGRAM_BOT_TOKEN!=='unit-test-only')throw Error('Local test only');
@@ -39,6 +58,12 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === '/_expire-confirmations') {
       await (env.INVITES as DurableObjectNamespace<Invitations>).getByName('opt-in-v1').expireLocalRequests();
+      return Response.json({ok:true});
+    }
+    if (url.pathname === '/_pass') {
+      const counter=visits(env,Date.now()) as DurableObjectStub<Visits>;
+      if(url.searchParams.has('old'))await counter.restoreOldActivity();
+      else await counter.rewind(Number(url.searchParams.get('ms')));
       return Response.json({ok:true});
     }
     if (url.pathname === '/_old-list') {

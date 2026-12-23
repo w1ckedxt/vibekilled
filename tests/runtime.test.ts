@@ -91,6 +91,57 @@ test('workerd · a browser that opened the dashboard stays out of every visit co
   assert.equal((await (await stats()).json()).traffic.visitors,2);
 });
 
+test('workerd · a visit shows its nearest town and, once it ended, how long the page was in use',async t=>{
+  const {mf,origin,get,localKey}=await runtime();
+  t.after(()=>mf.dispose());
+  await get('/_sample?at='+Date.now());
+  const guest=async()=>(await get('/')).headers.get('set-cookie')!.split(';')[0];
+  const login=await get('/api/admin/login',{method:'POST',headers:{origin,'x-admin-token':localKey}});
+  const cookie=login.headers.get('set-cookie')!.split(';')[0];
+  type Action={action:string;country:string;place:string;stay?:{end:number;seconds:number}};
+  const recent=async():Promise<Action[]>=>(await (await get('/api/admin/stats',{headers:{cookie}})).json()).traffic.recent;
+  const send=async(visitor:string,action:string,cf:object={country:'NL',city:'Maastricht',region:'Limburg'})=>{
+    const res=await get('/api/visit',{method:'POST',headers:{origin,cookie:visitor},cf,body:JSON.stringify({action,channel:'Direct'})});
+    assert.deepEqual(await res.json(),{ok:true});
+  };
+  const pass=(seconds:number)=>get('/_pass?ms='+seconds*1000);
+  const near=(value:number|undefined,wanted:number)=>assert.ok(value!==undefined&&value>=wanted&&value<=wanted+3,value+' ≠ '+wanted);
+  const a=await guest(),b=await guest(),c=await guest(),d=await guest();
+  await send(a,'view');
+  await pass(45);await send(a,'heartbeat');
+  await pass(10);await send(a,'inspect');
+  await pass(20);await send(a,'leave');
+  // Just hidden: the visitor may be right back.
+  assert.ok((await recent()).every(entry=>!entry.stay));
+  await pass(300);
+  const ended=await recent();
+  assert.deepEqual(ended.map(e=>[e.action,e.place,!!e.stay]),[['inspect','Maastricht',true],['view','Maastricht',false]]);
+  near(ended[0].stay!.seconds,75);
+  assert.ok(!JSON.stringify(ended).includes('Limburg'));
+  // Back within half an hour: the same visit goes on, and the time away does not count.
+  await send(a,'heartbeat');
+  assert.ok((await recent()).every(entry=>!entry.stay));
+  await pass(30);await send(a,'leave');await send(a,'leave');await pass(100);
+  near((await recent())[0].stay!.seconds,105);
+  // Much later it is a new visit, and a browser that vanished without a word stops at its last signal.
+  await pass(3600);await send(a,'view');await pass(45);await send(a,'heartbeat');await pass(600);
+  const later=await recent();
+  assert.deepEqual(later.map(e=>[e.action,!!e.stay]),[['view',true],['inspect',true],['view',false]]);
+  near(later[0].stay!.seconds,45);
+  near(later[1].stay!.seconds,105);
+  // A region stands in for an unknown town. Odd text and a place without a country stay out.
+  await send(b,'view',{country:'NL',city:'',region:'Limburg'});
+  await send(c,'view',{country:'BE',city:'<b>Gent</b>',region:''});
+  await send(d,'view',{country:'T1',city:'Nowhere'});
+  await send(d,'help',{country:'NL',city:'\'s-Hertogenbosch'});
+  assert.deepEqual((await recent()).slice(0,4).map(e=>[e.country,e.place]),[['NL','\'s-Hertogenbosch'],['',''],['BE',''],['NL','Limburg']]);
+  // The object of the current day keeps its earlier actions after the update.
+  await get('/_pass?old');
+  assert.deepEqual((await recent()).map(e=>[e.action,e.country,e.place,e.stay]),[['view','NL','',undefined]]);
+  await send(a,'help');
+  assert.equal((await recent())[0].place,'Maastricht');
+});
+
 test('workerd · one room, one notification per outage, real guests, moderation, recovery and cleanup', {timeout: 30000}, async t=>{
   const {mf,origin,get,localKey,alerts}=await runtime();
   t.after(()=>mf.dispose());

@@ -40,3 +40,9 @@ export function country(req: Request) {
   const code = req.cf?.country;
   return typeof code === 'string' && /^[A-Z]{2}$/.test(code) && code !== 'XX' ? code : '';
 }
+// The town that Cloudflare estimates from the connection, or else its region. Never an address or coordinates.
+export function place(req: Request) {
+  if (!country(req)) return '';
+  const names = [req.cf?.city, req.cf?.region].map(name => typeof name === 'string' ? name.normalize('NFC').trim() : '');
+  return names.find(name => /^['’]?\p{L}[\p{L}\p{M}\p{N} .,'’()/-]{0,59}$/u.test(name)) ?? '';
+}

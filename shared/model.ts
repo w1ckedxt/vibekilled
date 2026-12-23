@@ -74,7 +74,8 @@ export type Traffic = {
   referrals: { channel: string; visitors: number }[];
   hours: { hour: number; views: number; visitors: number }[];
   actions: { action: string; count: number }[];
-  recent: { time: number; action: string; country: string; channel: string }[];
+  // `stay` sits on the last action of a visit that has ended: when, and for how many seconds the page was in use.
+  recent: { time: number; action: string; country: string; place: string; channel: string; stay?: { end: number; seconds: number } }[];
 };
 // The outage invitations someone signed up for: one service or all of them.
 export type Choice = 'all'|Service;

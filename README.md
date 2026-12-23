@@ -32,7 +32,7 @@ The Worker polls the official feeds listed in `worker/sources.ts` every minute. 
 
 A partial or major outage opens a room and queues one alert per affected product. Overlapping failures share a room. Two recovery readings at least 40 seconds apart close it. A room without confirmed outage evidence expires after ten minutes. Recent vendor reports are context only. Mistral's summary provides both component status and its current incidents in one request. Avoid manually editing the timeline.
 
-`Gathering` stores at most 80 messages while the room is open. The Worker issues visitors a signed identity, the room assigns temporary aliases and moderates messages, and closure deletes messages and memberships. Aggregate counts remain. The daily `Visits` objects expire after eight days. The admin interface exposes real-time moderation and traffic metrics. It has no way to change a service status or force a room open.
+`Gathering` stores at most 80 messages while the room is open. The Worker issues visitors a signed identity, the room assigns temporary aliases and moderates messages, and closure deletes messages and memberships. Aggregate counts remain. The daily `Visits` objects expire after eight days. They keep the country and nearest town that Cloudflare estimates for an action, and add up how long a browser used the page. The page reports every 45 seconds while it is visible or plays music, and once when it is hidden. Ninety seconds of silence ends a visit; a return within half an hour continues it. The admin interface exposes real-time moderation and traffic metrics. It has no way to change a service status or force a room open.
 
 ## Status pages and discovery
 
