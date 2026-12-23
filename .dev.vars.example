@@ -4,3 +4,4 @@ SESSION_KEY=local-preview-only-not-a-real-secret-key
 TELEGRAM_BOT_TOKEN=
 TELEGRAM_CHAT_ID=
 INDEXNOW_KEY=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+OWNER_EMAIL=

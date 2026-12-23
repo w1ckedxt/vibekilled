@@ -1,8 +1,7 @@
-import {titles, type Observation, type Service} from '../shared/model';
+import {titles, type Choice, type Observation} from '../shared/model';
 import {origin, serviceUrl, answer} from '../shared/services';
 import {escape} from '../shared/view';
 
-export type Choice = 'all'|Service;
 export const sender = {email:'Dead@VibeKilled.rip', name:'VibeKilled'};
 export const choiceLabel = (choice:Choice)=>choice==='all'?'any of the eight AI services':titles[choice];
 export const validAddress=(value:unknown):string|null=>{
@@ -34,9 +33,9 @@ export async function readAddress(env:Env,sealed:ArrayBuffer,key:string) {
   return new TextDecoder().decode(body);
 }
 
-function compose(to:string,subject:string,lines:string[],cta:string,url:string,footer:string,unsubscribe?:string):EmailMessageBuilder {
+function compose(to:string,subject:string,lines:string[],cta:string,url:string,footer:string,unsubscribe?:string,lang='en'):EmailMessageBuilder {
   const text=[...lines,cta+' — '+url,footer,...(unsubscribe?['Unsubscribe — '+unsubscribe]:[])].join('\n\n');
-  const html=`<!doctype html><html lang="en"><body style="background:#100f20;color:#f7f5ff;padding:24px;font:16px/1.6 Arial,sans-serif">
+  const html=`<!doctype html><html lang="${lang}"><body style="background:#100f20;color:#f7f5ff;padding:24px;font:16px/1.6 Arial,sans-serif">
     <div style="max-width:500px;margin:auto;padding:28px;background:#19182d;border-radius:16px">
     <strong style="color:#bea6ff;font-size:21px">VibeKilled.rip</strong>
     <h1 style="font-size:26px;line-height:1.15">${escape(subject)}</h1>
@@ -67,4 +66,16 @@ export function invitation(email:string,service:Observation,token:string) {
   ],'Check status and join',serviceUrl(service.id)+'?utm_source=invitation',
   'You signed up for outage invitations from VibeKilled.rip. The room closes automatically when the outage ends.',
   origin+'/invites/unsubscribe?token='+token);
+}
+
+// Thomas reads this one. The address of the subscriber stays sealed, here too.
+const moment=new Intl.DateTimeFormat('nl-NL',{timeZone:'Europe/Amsterdam',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+export function ownerNotice(to:string,signups:{time:number;choice:Choice}[],active:number) {
+  const name=(choice:Choice)=>choice==='all'?'alle diensten':titles[choice];
+  const one=signups.length===1;
+  return compose(to,one?'Nieuwe aanmelding voor '+name(signups[0].choice):signups.length+' nieuwe aanmeldingen',[
+    ...signups.map(s=>'Uitnodiging bij uitval van '+name(s.choice)+'. Bevestigd op '+moment.format(s.time)+'.'),
+    active===1?'Er staat nu 1 adres op de lijst.':'Er staan nu '+active+' adressen op de lijst.',
+  ],'Open het dashboard',origin+'/admin',
+  'Je krijgt deze mail bij elke nieuwe bevestigde aanmelding. Het adres zelf blijft versleuteld bewaard en staat hier daarom niet bij.',undefined,'nl');
 }

@@ -11,12 +11,27 @@ export class Invitations extends Mailbox {
     if(this.env.TELEGRAM_BOT_TOKEN!=='unit-test-only')throw Error('Local test only');
     this.ctx.storage.sql.exec('UPDATE pending SET created=?',Date.now()-86400_001);
   }
+  // The list as it was before 23 December 2026, with one confirmed address on it.
+  restoreOldList(){
+    if(this.env.TELEGRAM_BOT_TOKEN!=='unit-test-only')throw Error('Local test only');
+    this.ctx.storage.sql.exec(`DROP TABLE recipients;
+      CREATE TABLE recipients(key TEXT PRIMARY KEY, address BLOB, choice TEXT, confirmed INTEGER, nonce TEXT UNIQUE, lastRoom INTEGER DEFAULT 0);
+      INSERT INTO recipients(key,choice,confirmed,nonce) VALUES('earlier','claude',1766000000000,'n')`);
+    this.prepare();
+    this.prepare();
+  }
+  async wake(){
+    if(this.env.TELEGRAM_BOT_TOKEN!=='unit-test-only')throw Error('Local test only');
+    const planned=await this.ctx.storage.getAlarm();
+    await this.alarm();
+    return planned;
+  }
   protected override async deliver(message:EmailMessageBuilder){
     if(this.env.TELEGRAM_BOT_TOKEN!=='unit-test-only')throw Error('Local test only');
     // Validate the actual local Cloudflare binding too, then make the message available to the tests.
     await super.deliver(message);
     const r=await fetch('https://mail.test/outbox',{method:'POST',body:JSON.stringify(message)});
-    if(!r.ok)throw Error('Simulated mail failure');
+    if(!r.ok)throw Object.assign(Error('Simulated mail failure'),{code:await r.text()});
   }
 }
 export default {
@@ -25,6 +40,13 @@ export default {
     if (url.pathname === '/_expire-confirmations') {
       await (env.INVITES as DurableObjectNamespace<Invitations>).getByName('opt-in-v1').expireLocalRequests();
       return Response.json({ok:true});
+    }
+    if (url.pathname === '/_old-list') {
+      await (env.INVITES as DurableObjectNamespace<Invitations>).getByName('opt-in-v1').restoreOldList();
+      return Response.json({ok:true});
+    }
+    if (url.pathname === '/_wake-invitations') {
+      return Response.json(await (env.INVITES as DurableObjectNamespace<Invitations>).getByName('opt-in-v1').wake());
     }
     if (url.pathname === '/_pause') {
       const m = monitor(env);

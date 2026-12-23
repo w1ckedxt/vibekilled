@@ -80,8 +80,10 @@ function render({board,traffic,week,totals,current,telegram,mail}:AdminData) {
     [label(row.country),row.online,row.visitors])):empty('Nog geen bezoeken.'));
   fill('referrals',rows(traffic.referrals.map(row=>[escape(row.channel),row.visitors])));
   fill('pages',rows(board.services.map(s=>[titles[s.id],action('page/'+s.id)])));
+  const newest=mail?.latest?.[0];
   if(mail)fill('invitations',rows([
     ['Ingeschreven',mail.active],['Wacht op bevestiging',mail.pending],
+    ['Laatste aanmelding',newest?(newest.choice==='all'?'Alle diensten':titles[newest.choice])+' · '+stamp(newest.time)+' UTC':'–'],
     ['Uitnodigingen vandaag',mail.invited],['Verzendfouten vandaag',mail.failed],
   ]));
   fill('projects',table(['Project','Gezien','Kliks','%'], projects.map(p=>{

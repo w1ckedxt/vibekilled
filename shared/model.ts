@@ -76,9 +76,11 @@ export type Traffic = {
   actions: { action: string; count: number }[];
   recent: { time: number; action: string; country: string; channel: string }[];
 };
+// The outage invitations someone signed up for: one service or all of them.
+export type Choice = 'all'|Service;
 export type AdminData = {
   board: Board;
-  mail: {active:number;pending:number;invited:number;failed:number};
+  mail: {active:number;pending:number;invited:number;failed:number;latest:{time:number;choice:Choice}[]};
   totals: Totals;
   current: (Totals & { lines: Line[]; listening: number; locations: {country: string; guests: number}[] }) | null;
   traffic: Traffic; week: { date: string; visitors: number; views: number }[];

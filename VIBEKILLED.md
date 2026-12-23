@@ -13,7 +13,9 @@
 
 Bij een gesloten poort kan een bezoeker een dienst of alle diensten kiezen. Pas na bevestiging per mail telt het adres mee. Een nieuwe bevestigde keuze vervangt de vorige. Per gathering gaat er hoogstens één uitnodiging naar dat adres zodra een passende dienst uitvalt. Het bericht linkt naar de actuele status en de ingang. Beide mails bevatten een afmeldlink. Een onbevestigde aanvraag vervalt na 24 uur.
 
-`Dead@VibeKilled.rip` is de uitgaande afzender via Cloudflare Email Sending. Er is geen inkomende mailbox ingericht. Het aparte object `Invitations` bewaart de adressen versleuteld. Het dashboard toont alleen de aantallen actieve adressen, aanvragen, verstuurde uitnodigingen en fouten. Adressen zijn losgekoppeld van chatnamen en bezoekcijfers. De beheerder ziet ook hoeveel bezoeken via zoekmachines, AI-diensten en uitnodigingen binnenkwamen en welke dienstpagina’s zijn bekeken.
+`Dead@VibeKilled.rip` is de uitgaande afzender via Cloudflare Email Sending. Er is geen inkomende mailbox ingericht. Het aparte object `Invitations` bewaart de adressen versleuteld. Het dashboard toont alleen de aantallen actieve adressen, aanvragen, verstuurde uitnodigingen en fouten, plus moment en dienst van de laatste aanmelding. Adressen zijn losgekoppeld van chatnamen en bezoekcijfers. De beheerder ziet ook hoeveel bezoeken via zoekmachines, AI-diensten en uitnodigingen binnenkwamen en welke dienstpagina’s zijn bekeken.
+
+Gebouwd op 23 december 2026, nog niet uitgerold: Thomas krijgt een mail bij elke nieuwe bevestigde aanmelding, met de dienst en het aantal adressen. Het adres staat er niet in. De ontvanger staat in het geheim `OWNER_EMAIL`. Lifthill Studio toont de aanmelding onder **Net gebeurd** en het totaal op de kaart. Weigert Cloudflare een uitnodiging vanwege de snelheid, dan volgt na tien seconden een nieuwe poging. Een test controleert voor alle acht diensten dat alleen wie die dienst of alles koos mail krijgt. Er is nog geen echte uitnodiging verstuurd, want er was geen storing sinds de eerste aanmelding.
 
 ### Wanneer gaat de poort open?
 

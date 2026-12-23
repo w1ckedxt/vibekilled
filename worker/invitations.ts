@@ -1,15 +1,19 @@
 import {DurableObject} from 'cloudflare:workers';
-import {isOutage, maxAge, minute, type Observation} from '../shared/model';
+import {isOutage, maxAge, minute, type Choice, type Observation} from '../shared/model';
 import {sign, equal} from './auth';
-import {verification,invitation,readAddress,sealAddress, type Choice} from './mail';
+import {verification,invitation,ownerNotice,readAddress,sealAddress} from './mail';
 
 const day=1440*minute;
 export const invitations=(env:Env)=>env.INVITES.getByName('opt-in-v1');
-type Recipient={key:string;address:ArrayBuffer;choice:Choice;nonce:string;confirmed:number};
+type Recipient={key:string;address:ArrayBuffer;choice:Choice;nonce:string;confirmed:number;lastRoom:number};
 type Pending={key:string;address:ArrayBuffer;choice:Choice;created:number;nonce:string};
 type Outcome='accepted'|'limited'|'failed';
 const nonce=()=>crypto.randomUUID().replaceAll('-','');
 const batch=6;
+const noticeRetry=30*minute;
+const throttlePause=10_000;
+// Cloudflare puts the reason of a refused email in `code`.
+const refusal=(error:unknown)=>error instanceof Error&&'code' in error?error.code:undefined;
 
 // Only the authenticated mailbox owner can replace the current choice. No relation
 // to the identity used in the room, or to the daily traffic database.
@@ -18,6 +22,9 @@ export class Invitations extends DurableObject<Env> {
   constructor(ctx:DurableObjectState,env:Env){
     super(ctx,env);
     this.sql=ctx.storage.sql;
+    this.prepare();
+  }
+  protected prepare(){
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS pending(key TEXT PRIMARY KEY, address BLOB, choice TEXT, token TEXT UNIQUE, created INTEGER, nonce TEXT);
       CREATE INDEX IF NOT EXISTS verifications_by_date ON pending(created);
@@ -27,6 +34,12 @@ export class Invitations extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS totals(day INTEGER PRIMARY KEY, requested INTEGER DEFAULT 0, confirmed INTEGER DEFAULT 0,
         invited INTEGER DEFAULT 0, failed INTEGER DEFAULT 0);
     `);
+    // Added on 23 December 2026: the first confirmation, and whether Thomas heard about it.
+    // Whoever was already on the list counts as told.
+    if(!this.sql.exec("SELECT 1 FROM pragma_table_info('recipients') WHERE name='joined'").toArray().length){
+      this.sql.exec('ALTER TABLE recipients ADD COLUMN joined INTEGER; ALTER TABLE recipients ADD COLUMN told INTEGER DEFAULT 1');
+    }
+    this.sql.exec('UPDATE recipients SET joined=confirmed WHERE joined IS NULL');
   }
   private cleanup(){
     this.sql.exec('DELETE FROM pending WHERE created<=?',Date.now()-day);
@@ -74,16 +87,39 @@ export class Invitations extends DurableObject<Env> {
   }
   async confirm(raw:string) {
     const token=await sign(this.env,'confirm:'+raw);
-    return this.ctx.storage.transactionSync(()=>{
+    const accepted=this.ctx.storage.transactionSync(()=>{
       const now=Date.now();
       const p=this.sql.exec<Pending>('DELETE FROM pending WHERE token=? RETURNING key,address,choice,created,nonce',token).toArray()[0];
       if(!p||now-p.created>=day)return false;
-      this.sql.exec(`INSERT INTO recipients(key,address,choice,confirmed,nonce) VALUES(?,?,?,?,?)
+      this.sql.exec(`INSERT INTO recipients(key,address,choice,confirmed,nonce,joined,told) VALUES(?,?,?,?,?,?,0)
         ON CONFLICT(key) DO UPDATE SET choice=excluded.choice,confirmed=excluded.confirmed,address=excluded.address`,
-        p.key,p.address,p.choice,now,p.nonce);
+        p.key,p.address,p.choice,now,p.nonce,now);
       this.count('confirmed');
       return true;
     });
+    // The alarm sends the notice, so a mail problem never reaches the subscriber's page.
+    if(accepted&&this.untold().length)await this.schedule(Date.now());
+    return accepted;
+  }
+  private untold(){
+    return this.sql.exec<{key:string;time:number;choice:Choice}>(
+      'SELECT key,joined time,choice FROM recipients WHERE told=0 AND joined>? ORDER BY joined',Date.now()-day).toArray();
+  }
+  private active(){
+    return this.sql.exec<{n:number}>('SELECT COUNT(*) n FROM recipients').one().n;
+  }
+  // One email for everyone who joined since the last one. A failed send is tried again
+  // for a day: a double notice to the owner beats a missing one.
+  private async tellOwner(){
+    const signups=this.untold();
+    if(!signups.length||!this.env.OWNER_EMAIL)return;
+    try{
+      await this.deliver(ownerNotice(this.env.OWNER_EMAIL,signups,this.active()));
+      for(const {key} of signups)this.sql.exec('UPDATE recipients SET told=1 WHERE key=?',key);
+    }catch{
+      this.count('failed');
+      await this.schedule(Date.now()+noticeRetry);
+    }
   }
   async unsubscribe(raw:string) {
     const id=raw.slice(0,32);
@@ -97,15 +133,16 @@ export class Invitations extends DurableObject<Env> {
   report(){
     const today=this.sql.exec<{requested:number;confirmed:number;invited:number;failed:number}>(
       'SELECT requested,confirmed,invited,failed FROM totals WHERE day=?',Math.floor(Date.now()/day)).toArray()[0];
-    return {active:this.sql.exec<{n:number}>('SELECT COUNT(*) n FROM recipients').one().n,
+    return {active:this.active(),
       pending:this.sql.exec<{n:number}>('SELECT COUNT(*) n FROM pending WHERE created>?',Date.now()-day).one().n,
-      invited:today?.invited??0,failed:today?.failed??0};
+      invited:today?.invited??0,failed:today?.failed??0,
+      latest:this.sql.exec<{time:number;choice:Choice}>('SELECT joined time,choice FROM recipients ORDER BY joined DESC LIMIT 10').toArray()};
   }
 
   private candidates(number:number, affected:Observation[]) {
     const where=affected.map(()=>"((choice=? OR choice='all') AND confirmed<=?)").join(' OR ');
     return this.sql.exec<Recipient>(
-      'SELECT key,address,choice,nonce,confirmed FROM recipients WHERE lastRoom<? AND ('+where+') ORDER BY confirmed LIMIT ?',
+      'SELECT key,address,choice,nonce,confirmed,lastRoom FROM recipients WHERE lastRoom<? AND ('+where+') ORDER BY confirmed LIMIT ?',
       number,...affected.flatMap(s=>[s.id,s.since!]),batch+1).toArray();
   }
   private async dispatch(recipient:Recipient,number:number,affected:Observation[]){
@@ -116,7 +153,7 @@ export class Invitations extends DurableObject<Env> {
         readAddress(this.env,recipient.address,recipient.key),sign(this.env,'leave:'+recipient.nonce),
       ]);
       // Claim once before delivery, rechecking subscription after the asynchronous work.
-      // An uncertain send is never retried automatically.
+      // An uncertain send is never retried automatically. A rate limit is certain: nothing left.
       const claimed=this.sql.exec('UPDATE recipients SET lastRoom=? WHERE key=? AND nonce=? AND confirmed=? AND lastRoom<?',
         number,recipient.key,recipient.nonce,recipient.confirmed,number);
       if(!claimed.rowsWritten)return;
@@ -124,8 +161,11 @@ export class Invitations extends DurableObject<Env> {
       this.count('invited');
     }catch(error){
       this.count('failed');
-      if(error instanceof Error && /\bE_RECIPIENT_SUPPRESSED\b/.test(error.message)){
-        this.sql.exec('DELETE FROM recipients WHERE nonce=?',recipient.nonce);
+      const reason=refusal(error);
+      if(reason==='E_RECIPIENT_SUPPRESSED')this.sql.exec('DELETE FROM recipients WHERE nonce=?',recipient.nonce);
+      if(reason==='E_RATE_LIMIT_EXCEEDED'){
+        this.sql.exec('UPDATE recipients SET lastRoom=? WHERE nonce=? AND lastRoom=?',recipient.lastRoom,recipient.nonce,number);
+        await this.schedule(Date.now()+throttlePause);
       }
     }
   }
@@ -144,6 +184,7 @@ export class Invitations extends DurableObject<Env> {
   async alarm(){
     this.cleanup();
     await this.armCleanup();
+    await this.tellOwner();
     await this.notify();
   }
 }

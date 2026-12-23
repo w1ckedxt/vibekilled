@@ -101,7 +101,7 @@ try {
     await p.locator('#key').fill(localKey);
     await p.locator('#login button').click();
     await p.locator('#invitations .pair').first().waitFor();
-    assert.deepEqual(await p.locator('#invitations b').allTextContents(),['0','0','1','0']);
+    assert.deepEqual(await p.locator('#invitations b').allTextContents(),['0','0','–','1','0']);
     assert.match(await p.locator('#referrals').innerText(),/ChatGPT/);
     assert.equal(await p.locator('#pages .pair').filter({hasText:'Codex'}).locator('b').textContent(),'2');
     assert.doesNotMatch(await p.locator('#dashboard').innerText(),/reader@example/);

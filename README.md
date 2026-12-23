@@ -4,7 +4,7 @@ Live AI service status, an outage chat, optional email invitations and Radio Fla
 
 ## Local development
 
-Use Node 22.19+ and npm. The dev script binds to localhost and uses the disposable keys in `.dev.vars.example`. Telegram is disabled there. Leave the two Telegram variables empty locally.
+Use Node 22.19+ and npm. The dev script binds to localhost and uses the disposable keys in `.dev.vars.example`. Telegram is disabled there. Leave the two Telegram variables and `OWNER_EMAIL` empty locally.
 
 ```sh
 npm ci
@@ -26,7 +26,7 @@ Open [the site](http://127.0.0.1:5198/) or [the dashboard](http://127.0.0.1:5198
 
 The production entry point is `worker/index.ts`. Static files come from `site/static` and the bundled client code in `dist`. Keep the old Next.js sources, their pre-existing worktree changes and the former Vercel release separate. The current Worker does not serve the old routes or access the old Redis database.
 
-An authorized production deployment uses `npm run deploy` in the Cloudflare account with the existing Worker and its five encrypted secrets. Keep `ADMIN_TOKEN`, `SESSION_KEY`, `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` out of source, logs, URLs and client bundles. `INDEXNOW_KEY` serves only the site ownership proof described below. The receiver is Thomas's private OutreachEngine chat. Never select its group ID. The dashboard at `/admin` exchanges the admin key for an eight-hour HttpOnly cookie. A guest cookie lasts one day.
+An authorized production deployment uses `npm run deploy` in the Cloudflare account with the existing Worker and its six encrypted secrets. `OWNER_EMAIL` receives a notice about each new subscriber, and a deployment stops without it. Keep `ADMIN_TOKEN`, `SESSION_KEY`, `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` out of source, logs, URLs and client bundles. `INDEXNOW_KEY` serves only the site ownership proof described below. The receiver is Thomas's private OutreachEngine chat. Never select its group ID. The dashboard at `/admin` exchanges the admin key for an eight-hour HttpOnly cookie. A guest cookie lasts one day.
 
 The Worker polls the official feeds listed in `worker/sources.ts` every minute. The Monitor object reschedules a backup alarm on each reading. When a status feed returns HTTP 429, the Worker skips the fallback and news request for that host. Cron and the backup alarm respect any valid `Retry-After` deadline in the same Durable Object. A failed or skipped reading stays unconfirmed. The service details and dashboard show the previous full check as history. Only current readings can establish an outage or recovery.
 
@@ -44,7 +44,7 @@ For a release that changes the public pages, `node --import tsx scripts/indexnow
 
 Cloudflare Email Sending on `vibekilled.rip` is bound as `EMAIL` with sender `Dead@VibeKilled.rip`. Check the setup using `node_modules/.bin/wrangler email sending settings vibekilled.rip`. There is no reply inbox. Preserve both SQLite migrations in `wrangler.jsonc`. Migration `v2` adds `Invitations`, named `opt-in-v1`. Its encrypted addresses and lookups depend on `SESSION_KEY`. Migrate those records before rotating that secret.
 
-`POST /api/invites` requires a closed room, a guest session and the same origin. Requests have a 30-minute cooldown per address, a limit of four per minute per IP at the edge and a daily cap of 100 confirmation requests. A GET never confirms or removes an address. The POST requires the email token. Both messages support one-click removal. Only confirmed subscribers are eligible. The first matching outage triggers at most one invitation per gathering. Batches of six continue on the Durable Object alarm. Ambiguous sends are counted as failures and never blindly retried. Watch the dashboard and Cloudflare sending quota as the list grows.
+`POST /api/invites` requires a closed room, a guest session and the same origin. Requests have a 30-minute cooldown per address, a limit of four per minute per IP at the edge and a daily cap of 100 confirmation requests. A GET never confirms or removes an address. The POST requires the email token. Both messages support one-click removal. Only confirmed subscribers are eligible. The first matching outage triggers at most one invitation per gathering. Batches of six continue on the Durable Object alarm. Ambiguous sends are counted as failures and never blindly retried. A rate limit refusal (`E_RATE_LIMIT_EXCEEDED` in `error.code`) is certain, so that invitation goes out ten seconds later. The first confirmation of an address also sends one notice to `OWNER_EMAIL`, with the chosen service and the size of the list, never the address. A failed notice is tried again every 30 minutes for a day. Watch the dashboard and Cloudflare sending quota as the list grows.
 
 Each visitor has a room-specific honorary title. `POST /api/gifs` accepts searches only for connected guests. The [GifSnap public endpoint](https://gifsnap.com/docs) requires no key at release time. Search terms and result metadata are filtered, community uploads are excluded, and only exact GifSnap CDN paths can pass. The WebSocket accepts a single-use choice bound to one guest for three minutes. Recipients explicitly reveal images. The provider has no reliable image rating in this response. Text and GIF messages share deletion, muting, throttling and cleanup.
 

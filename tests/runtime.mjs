@@ -5,17 +5,20 @@ import { randomUUID } from 'node:crypto';
 
 export async function runtime(browser=false,gifSearch=undefined) {
   const localKey = randomUUID();
+  // What the simulated mail service still turns down: notices to the owner, and per address the error codes to give.
+  const refusals={left:0,codes:{}};
   const config = JSON.parse(readFileSync('wrangler.jsonc','utf8'));
   const output = await build({entryPoints:['tests/fixture.ts'],bundle:true,external:['cloudflare:*'],
     format:'esm',write:false,platform:'browser',target:'es2022'});
-  const alerts=[],emails=[];
+  const alerts=[],emails=[],notices=[];
+  const owner='owner@example.com';
   const mf = new Miniflare(convertV4MiniflareOptions({
     host: '127.0.0.1', port:0, script: output.outputFiles[0].text, modules: true, cf:{country:'NL'},
     compatibilityDate:config.compatibility_date,compatibilityFlags:config.compatibility_flags,
     email:{send_email:config.send_email},
     durableObjects: Object.fromEntries(config.durable_objects.bindings.map(b=>[b.name,{className:b.class_name,useSQLite:true}])),
     ratelimits: Object.fromEntries(config.ratelimits.map(({name,...limit})=>[name,limit])),
-    bindings: { ADMIN_TOKEN: localKey, REHEARSAL_AT:'1', SESSION_KEY: randomUUID(), TELEGRAM_BOT_TOKEN: 'unit-test-only', TELEGRAM_CHAT_ID:'123456789',INDEXNOW_KEY:'a'.repeat(40) },
+    bindings: { ADMIN_TOKEN: localKey, REHEARSAL_AT:'1', SESSION_KEY: randomUUID(), TELEGRAM_BOT_TOKEN: 'unit-test-only', TELEGRAM_CHAT_ID:'123456789',INDEXNOW_KEY:'a'.repeat(40),OWNER_EMAIL:owner },
     ...(browser ? { assets:{directory:'./dist',binding:'ASSETS',routerConfig:{has_user_worker:true},run_worker_first:[...config.assets.run_worker_first,'/_*'],assetConfig:{html_handling:'none'}} } : {}),
     outboundService: async req => {
       if(gifSearch&&new URL(req.url).origin==='https://gifsnap.com'){
@@ -25,6 +28,12 @@ export async function runtime(browser=false,gifSearch=undefined) {
       if(req.url==='https://mail.test/outbox'){
         const mail=await req.json();
         if(mail.to==='fail@example.com')return new Response(null,{status:503});
+        if(refusals.codes[mail.to]?.length)return new Response(refusals.codes[mail.to].shift(),{status:503});
+        if(mail.to===owner){
+          if(refusals.left>0){refusals.left--;return new Response(null,{status:503});}
+          notices.push(mail);
+          return Response.json({ok:true});
+        }
         emails.push(mail);
         return Response.json({ok:true});
       }
@@ -42,5 +51,5 @@ export async function runtime(browser=false,gifSearch=undefined) {
   }));
   const origin=(await mf.ready).origin;
   const get=(path,init)=>mf.dispatchFetch(origin+path,init);
-  return {mf,origin,get,localKey,alerts,emails};
+  return {mf,origin,get,localKey,alerts,emails,notices,refusals};
 }

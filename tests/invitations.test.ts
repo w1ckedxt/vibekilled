@@ -48,7 +48,9 @@ test('invitations · consent, expiry links, scope, overlapping incidents, dedupl
   await get(confirmation(2));
   assert.equal((await stats()).mail.active,0);
   await post(0);await post(1);
-  assert.deepEqual((await stats()).mail,{active:2,pending:1,invited:0,failed:0});
+  const {latest,...counts}=(await stats()).mail;
+  assert.deepEqual(counts,{active:2,pending:1,invited:0,failed:0});
+  assert.deepEqual(latest.map((s:any)=>s.choice).sort(),['all','codex']);
   assert.doesNotMatch(JSON.stringify(await stats()),/example\.com|token=|address|nonce/i);
   const start=Date.now();
   const until=async(n:number)=>{
@@ -154,4 +156,98 @@ test('invitations · batches continue on the alarm without duplicates or waiting
   await get('/_sample?at='+(start+6000)+'&codex=down');
   await wait(80);
   assert.equal(emails.length,count*2);
+});
+
+test('invitations · the owner hears once about each new subscriber, never the address, also after a mail failure',async t=>{
+  const {mf,origin,get,emails,notices,refusals,localKey}=await runtime();
+  t.after(()=>mf.dispose());
+  const cookie=(await get('/')).headers.get('set-cookie')!.split(';')[0];
+  const session=await get('/api/admin/login',{method:'POST',headers:{origin,'x-admin-token':localKey}});
+  const signed=session.headers.get('set-cookie')!.split(';')[0];
+  const mail=async()=>(await (await get('/api/admin/stats',{headers:{cookie:signed}})).json()).mail;
+  const request=async(email:string,service:string)=>{
+    assert.equal((await get('/api/invites',{method:'POST',headers:{origin,cookie,'content-type':'application/json'},
+      body:JSON.stringify({email,service})})).status,202);
+    return emails.at(-1).text.match(/\/invites\/confirm\?token=[a-f0-9]+/)[0];
+  };
+  const confirm=async(link:string)=>assert.equal((await get(link,{method:'POST',headers:{origin}})).status,200);
+  const until=async(n:number)=>{
+    for(let i=0;i<80&&notices.length<n;i++)await wait(25);
+    assert.equal(notices.length,n);
+  };
+
+  assert.ok((await get('/_old-list')).ok);
+  assert.deepEqual((await mail()).latest,[{time:1766000000000,choice:'claude'}]);
+
+  const link=await request('new@example.com','codex');
+  await get('/_wake-invitations');
+  assert.equal(notices.length,0,'A request alone, or someone from before, is no news');
+  const before=Date.now();
+  await confirm(link);
+  await until(1);
+  assert.equal(notices[0].to,'owner@example.com');
+  assert.equal(notices[0].from.email,'Dead@VibeKilled.rip');
+  assert.match(notices[0].subject,/^Nieuwe aanmelding voor Codex$/);
+  assert.match(notices[0].text,/Er staan nu 2 adressen op de lijst/);
+  assert.match(notices[0].html,/lang="nl"/);
+  assert.doesNotMatch(JSON.stringify(notices[0]),/new@example|token=|unsubscribe/i);
+  const [newest]=(await mail()).latest;
+  assert.ok(newest.choice==='codex'&&newest.time>=before&&newest.time<=Date.now());
+
+  await confirm(await request('new@example.com','all'));
+  await get('/_wake-invitations');
+  assert.equal(notices.length,1,'Another service is a change, not a new subscriber');
+  assert.equal((await mail()).latest[0].time,newest.time);
+
+  refusals.left=1;
+  await confirm(await request('second@example.com','all'));
+  for(let i=0;i<80&&refusals.left;i++)await wait(25);
+  await wait(50);
+  assert.equal(notices.length,1);
+  assert.equal((await mail()).failed,1);
+  const planned=await (await get('/_wake-invitations')).json();
+  assert.ok(planned>Date.now()+25*minute&&planned<=Date.now()+30*minute);
+  await until(2);
+  assert.match(notices[1].subject,/alle diensten/);
+  await get('/_wake-invitations');
+  assert.equal(notices.length,2);
+});
+
+test('invitations · every service reaches exactly who chose it, a rate limit is retried and a suppressed address leaves the list',async t=>{
+  const {mf,origin,get,emails,refusals}=await runtime();
+  t.after(()=>mf.dispose());
+  const cookie=(await get('/')).headers.get('set-cookie')!.split(';')[0];
+  const services=['chatgpt','claude','gemini','codex','copilot','mistral','claudeCode','openai'];
+  for(const [i,choice] of [...services,'all','all'].entries()){
+    const email=(i<services.length?choice.toLowerCase():i===8?'everything':'gone')+'@example.com';
+    assert.equal((await get('/api/invites',{method:'POST',
+      headers:{origin,cookie,'cf-connecting-ip':'192.0.2.'+(i+1),'content-type':'application/json'},
+      body:JSON.stringify({email,service:choice})})).status,202);
+    const link=emails.at(-1).text.match(/\/invites\/confirm\?token=[a-f0-9]+/)[0];
+    assert.equal((await get(link,{method:'POST',headers:{origin}})).status,200);
+  }
+  const signups=emails.length;
+  const invited=()=>emails.slice(signups).map((m:any)=>m.to);
+  const settle=async(n:number)=>{
+    for(let i=0;i<80&&invited().length<n;i++)await wait(25);
+    await wait(60);
+  };
+  refusals.codes={'everything@example.com':['E_RATE_LIMIT_EXCEEDED'],'gone@example.com':['E_RECIPIENT_SUPPRESSED']};
+  let clock=Date.now();
+  await get('/_sample?at='+clock+'&'+services[0]+'=partial');
+  await settle(1);
+  assert.deepEqual(invited(),['chatgpt@example.com']);
+  await get('/_wake-invitations');
+  await settle(2);
+  assert.deepEqual(invited().slice(1),['everything@example.com'],'Refused for speed, so sent a moment later');
+  for(const [i,service] of services.entries()){
+    if(!i)continue;
+    clock+=10;
+    await get('/_sample?at='+clock+'&'+services.slice(0,i+1).map(s=>s+'=down').join('&'));
+    await settle(2+i);
+    assert.deepEqual(invited().slice(1+i),[service.toLowerCase()+'@example.com']);
+  }
+  await get('/_wake-invitations');
+  await settle(signups);
+  assert.equal(invited().length,signups-1,'Nobody twice, and the suppressed address is gone');
 });
