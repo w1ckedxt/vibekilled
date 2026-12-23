@@ -125,7 +125,9 @@ await inChrome(async browser=>{
   await page.goto(origin+'/admin');
   await page.locator('#dashboard:not([hidden]) #radio-stats tbody').waitFor();
   assert.equal(await page.locator('#pages .pair').count(),8);
-  assert.equal(await page.locator('#invitations .pair').count(),4);
+  assert.equal(await page.locator('#invitations .pair').count(),5);
+  assert.equal(await page.locator('#invitation-groups tbody tr').count(),9);
+  if(shots)await page.locator('#invitation-groups').screenshot({path:shots+'/invitations.jpg',quality:92});
   assert.equal(await page.locator('#radio-stats tbody tr').count(),3);
   assert.match(await page.locator('#radio-stats').innerText(),/Totaal uniek/);
   const logout=page.waitForResponse(r=>r.url()===origin+'/api/admin/logout');
