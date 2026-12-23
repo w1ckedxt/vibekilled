@@ -1,5 +1,5 @@
 import {DurableObject} from 'cloudflare:workers';
-import {isOutage, maxAge, minute, type Choice, type Observation} from '../shared/model';
+import {isOutage, maxAge, minute, services, type Choice, type Observation} from '../shared/model';
 import {sign, equal} from './auth';
 import {verification,invitation,ownerNotice,readAddress,sealAddress} from './mail';
 
@@ -22,7 +22,8 @@ export class Invitations extends DurableObject<Env> {
   constructor(ctx:DurableObjectState,env:Env){
     super(ctx,env);
     this.sql=ctx.storage.sql;
-    this.prepare();
+    // Right after the upgrade the alarm reports anyone who joined in the last day.
+    if(this.prepare())void ctx.blockConcurrencyWhile(()=>ctx.storage.setAlarm(Date.now()));
   }
   protected prepare(){
     this.sql.exec(`
@@ -33,13 +34,15 @@ export class Invitations extends DurableObject<Env> {
       CREATE INDEX IF NOT EXISTS by_invitation ON recipients(lastRoom,choice,confirmed);
       CREATE TABLE IF NOT EXISTS totals(day INTEGER PRIMARY KEY, requested INTEGER DEFAULT 0, confirmed INTEGER DEFAULT 0,
         invited INTEGER DEFAULT 0, failed INTEGER DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS tally(choice TEXT PRIMARY KEY, invited INTEGER DEFAULT 0, gone INTEGER DEFAULT 0);
     `);
     // Added on 23 December 2026: the first confirmation, and whether Thomas heard about it.
-    // Whoever was already on the list counts as told.
-    if(!this.sql.exec("SELECT 1 FROM pragma_table_info('recipients') WHERE name='joined'").toArray().length){
-      this.sql.exec('ALTER TABLE recipients ADD COLUMN joined INTEGER; ALTER TABLE recipients ADD COLUMN told INTEGER DEFAULT 1');
+    const upgrade=!this.sql.exec("SELECT 1 FROM pragma_table_info('recipients') WHERE name='joined'").toArray().length;
+    if(upgrade){
+      this.sql.exec('ALTER TABLE recipients ADD COLUMN joined INTEGER; ALTER TABLE recipients ADD COLUMN told INTEGER DEFAULT 0');
     }
     this.sql.exec('UPDATE recipients SET joined=confirmed WHERE joined IS NULL');
+    return upgrade;
   }
   private cleanup(){
     this.sql.exec('DELETE FROM pending WHERE created<=?',Date.now()-day);
@@ -48,6 +51,13 @@ export class Invitations extends DurableObject<Env> {
   private count(field:'requested'|'confirmed'|'invited'|'failed'){
     this.sql.exec('INSERT INTO totals(day,'+field+') VALUES(?,1) ON CONFLICT(day) DO UPDATE SET '+field+'='+field+'+1',
       Math.floor(Date.now()/day));
+  }
+  // Kept for good, unlike the totals per day.
+  private bump(choice:Choice,field:'invited'|'gone'){
+    this.sql.exec('INSERT INTO tally(choice,'+field+') VALUES(?,1) ON CONFLICT(choice) DO UPDATE SET '+field+'='+field+'+1',choice);
+  }
+  private remove(id:string){
+    for(const {choice} of this.sql.exec<{choice:Choice}>('DELETE FROM recipients WHERE nonce=? RETURNING choice',id))this.bump(choice,'gone');
   }
   private async schedule(when:number){
     const alarm=await this.ctx.storage.getAlarm();
@@ -126,7 +136,7 @@ export class Invitations extends DurableObject<Env> {
     if(!await equal(raw.slice(32),await sign(this.env,'leave:'+id)))return false;
     this.ctx.storage.transactionSync(()=>{
       this.sql.exec('DELETE FROM pending WHERE nonce=?',id);
-      this.sql.exec('DELETE FROM recipients WHERE nonce=?',id);
+      this.remove(id);
     });
     return true;
   }
@@ -136,7 +146,14 @@ export class Invitations extends DurableObject<Env> {
     return {active:this.active(),
       pending:this.sql.exec<{n:number}>('SELECT COUNT(*) n FROM pending WHERE created>?',Date.now()-day).one().n,
       invited:today?.invited??0,failed:today?.failed??0,
-      latest:this.sql.exec<{time:number;choice:Choice}>('SELECT joined time,choice FROM recipients ORDER BY joined DESC LIMIT 10').toArray()};
+      latest:this.sql.exec<{time:number;choice:Choice}>('SELECT joined time,choice FROM recipients ORDER BY joined DESC LIMIT 10').toArray(),
+      groups:this.groups()};
+  }
+  private groups(){
+    const active=new Map(this.sql.exec<{choice:Choice;n:number}>('SELECT choice,COUNT(*) n FROM recipients GROUP BY choice').toArray().map(r=>[r.choice,r.n]));
+    const kept=new Map(this.sql.exec<{choice:Choice;invited:number;gone:number}>('SELECT choice,invited,gone FROM tally').toArray().map(r=>[r.choice,r]));
+    return (['all',...services] as Choice[]).map(choice=>({choice,active:active.get(choice)??0,
+      invited:kept.get(choice)?.invited??0,gone:kept.get(choice)?.gone??0}));
   }
 
   private candidates(number:number, affected:Observation[]) {
@@ -159,10 +176,11 @@ export class Invitations extends DurableObject<Env> {
       if(!claimed.rowsWritten)return;
       await this.deliver(invitation(email,match,recipient.nonce+signature));
       this.count('invited');
+      this.bump(recipient.choice,'invited');
     }catch(error){
       this.count('failed');
       const reason=refusal(error);
-      if(reason==='E_RECIPIENT_SUPPRESSED')this.sql.exec('DELETE FROM recipients WHERE nonce=?',recipient.nonce);
+      if(reason==='E_RECIPIENT_SUPPRESSED')this.remove(recipient.nonce);
       if(reason==='E_RATE_LIMIT_EXCEEDED'){
         this.sql.exec('UPDATE recipients SET lastRoom=? WHERE nonce=? AND lastRoom=?',recipient.lastRoom,recipient.nonce,number);
         await this.schedule(Date.now()+throttlePause);

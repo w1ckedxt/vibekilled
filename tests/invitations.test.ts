@@ -48,9 +48,11 @@ test('invitations · consent, expiry links, scope, overlapping incidents, dedupl
   await get(confirmation(2));
   assert.equal((await stats()).mail.active,0);
   await post(0);await post(1);
-  const {latest,...counts}=(await stats()).mail;
+  const {latest,groups,...counts}=(await stats()).mail;
   assert.deepEqual(counts,{active:2,pending:1,invited:0,failed:0});
   assert.deepEqual(latest.map((s:any)=>s.choice).sort(),['all','codex']);
+  assert.deepEqual(groups.filter((g:any)=>g.active).map((g:any)=>g.choice),['all','codex']);
+  assert.equal(groups.length,9);
   assert.doesNotMatch(JSON.stringify(await stats()),/example\.com|token=|address|nonce/i);
   const start=Date.now();
   const until=async(n:number)=>{
@@ -84,6 +86,9 @@ test('invitations · consent, expiry links, scope, overlapping incidents, dedupl
   assert.equal(emails[5].to,'one@example.com');
   assert.equal((await act(stop(5))).status,200);
   assert.equal((await stats()).mail.active,0);
+  // 'all' got one email, 'codex' two, and both left. Leaving twice counts once.
+  assert.deepEqual((await stats()).mail.groups.filter((g:any)=>g.invited||g.gone),[
+    {choice:'all',active:0,invited:1,gone:1},{choice:'codex',active:0,invited:2,gone:1}]);
   assert.equal(emails.filter((m:any)=>m.to==='pending@example.com').length,1);
 });
 
@@ -214,7 +219,7 @@ test('invitations · the owner hears once about each new subscriber, never the a
 });
 
 test('invitations · every service reaches exactly who chose it, a rate limit is retried and a suppressed address leaves the list',async t=>{
-  const {mf,origin,get,emails,refusals}=await runtime();
+  const {mf,origin,get,emails,refusals,localKey}=await runtime();
   t.after(()=>mf.dispose());
   const cookie=(await get('/')).headers.get('set-cookie')!.split(';')[0];
   const services=['chatgpt','claude','gemini','codex','copilot','mistral','claudeCode','openai'];
@@ -237,8 +242,8 @@ test('invitations · every service reaches exactly who chose it, a rate limit is
   await get('/_sample?at='+clock+'&'+services[0]+'=partial');
   await settle(1);
   assert.deepEqual(invited(),['chatgpt@example.com']);
-  await get('/_wake-invitations');
-  await settle(2);
+  // The refusal itself may still be on its way, so keep waking until the second attempt got through.
+  for(let i=0;i<60&&invited().length<2;i++){await get('/_wake-invitations');await wait(50);}
   assert.deepEqual(invited().slice(1),['everything@example.com'],'Refused for speed, so sent a moment later');
   for(const [i,service] of services.entries()){
     if(!i)continue;
@@ -250,4 +255,8 @@ test('invitations · every service reaches exactly who chose it, a rate limit is
   await get('/_wake-invitations');
   await settle(signups);
   assert.equal(invited().length,signups-1,'Nobody twice, and the suppressed address is gone');
+  const session=await get('/api/admin/login',{method:'POST',headers:{origin,'x-admin-token':localKey}});
+  const {mail}=await (await get('/api/admin/stats',{headers:{cookie:session.headers.get('set-cookie')!.split(';')[0]}})).json();
+  assert.deepEqual(mail.groups[0],{choice:'all',active:1,invited:1,gone:1});
+  assert.ok(mail.groups.slice(1).every((g:any)=>g.active===1&&g.invited===1&&g.gone===0));
 });

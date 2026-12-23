@@ -86,6 +86,8 @@ function render({board,traffic,week,totals,current,telegram,mail}:AdminData) {
     ['Laatste aanmelding',newest?(newest.choice==='all'?'Alle diensten':titles[newest.choice])+' · '+stamp(newest.time)+' UTC':'–'],
     ['Uitnodigingen vandaag',mail.invited],['Verzendfouten vandaag',mail.failed],
   ]));
+  if(mail?.groups)fill('invitation-groups',table(['Dienst','Op de lijst','Verstuurd','Afgemeld'],mail.groups.map(g=>
+    [g.choice==='all'?'Alle diensten':titles[g.choice],g.active,g.invited,g.gone])));
   fill('projects',table(['Project','Gezien','Kliks','%'], projects.map(p=>{
     const seen=action('seen/'+p.id), clicks=action('click/'+p.id);
     return [p.name,seen,clicks,seen?(clicks*100/seen).toLocaleString('nl-NL',{maximumFractionDigits:1}):'–'];

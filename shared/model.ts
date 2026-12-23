@@ -80,7 +80,9 @@ export type Traffic = {
 export type Choice = 'all'|Service;
 export type AdminData = {
   board: Board;
-  mail: {active:number;pending:number;invited:number;failed:number;latest:{time:number;choice:Choice}[]};
+  mail: {active:number;pending:number;invited:number;failed:number;latest:{time:number;choice:Choice}[];
+    // Per chosen service: on the list now, and since the start how many emails went out and how many people left.
+    groups:{choice:Choice;active:number;invited:number;gone:number}[]};
   totals: Totals;
   current: (Totals & { lines: Line[]; listening: number; locations: {country: string; guests: number}[] }) | null;
   traffic: Traffic; week: { date: string; visitors: number; views: number }[];
