@@ -115,5 +115,38 @@ export interface Station {
   ads?: RadioAd[];
   /** What its hosts call the site's chart with. Left out: they say nothing about it. */
   chart?: RadioChartCalls;
+  /** Set while the owner's playlist is on: `songs` is that list, in order. Left out: the station follows the listener's own clock (src/radio/schedule.ts). */
+  air?: StationAir;
 }
 
+/**
+ * Where a station with a playlist is, the same for everyone who listens. From `at` on it plays the songs of `lead`
+ * one after another, and then the playlist from the place `from`, round and round. Whatever the owner does is a new
+ * one of these; left alone, it holds for ever.
+ */
+export interface StationAir {
+  /** Which playlist this is about: another number means that the station has to be asked for again. */
+  list: number;
+  /** UTC, in seconds. */
+  at: number;
+  /** What goes first, whether it is on the playlist or not: the song that was on, and what the owner asked for. */
+  lead: RadioSong[];
+  from: number;
+}
+
+/** The song a station has on, with when it began and ends (UTC, in seconds). */
+export interface SongOnAir {
+  id: string;
+  title: string;
+  startedAt: number;
+  endsAt: number;
+}
+
+/** What a page that listens asks when the station's line says that something changed. */
+export interface StationNow {
+  /** The server's clock, UTC in seconds: a device whose own clock is off corrects itself with it. */
+  now: number;
+  /** Null while no playlist is on. */
+  air: StationAir | null;
+  onAir: SongOnAir | null;
+}

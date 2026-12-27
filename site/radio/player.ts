@@ -1,9 +1,10 @@
 import { localClockSeconds, tuneIn } from './schedule';
 import { onAir } from './program';
-import type { Station } from './types';
+import { followStation, type StationSource } from './stationLine';
+import type { RadioSong, Station } from './types';
 import { api, byId } from '../dom';
 
-// Same two channels, local-clock programme, dayparts and talk-over as Web Is Wild.
+// Same two channels, programme, talk-over and live line as Web Is Wild.
 // Neither audio nor a station request is started from a status-only page load.
 const silence = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
 const audioSource = (src: string) => {
@@ -11,13 +12,21 @@ const audioSource = (src: string) => {
   if (url.origin !== 'https://leonidaguesser.com' || !url.pathname.startsWith('/media/')) throw Error('Unexpected radio host');
   return url.href;
 };
+const validSong = (track: RadioSong) => Number.isFinite(track.duration) && track.duration >= 5
+  && Array.isArray(track.lines) && track.lines.every(line => Number.isFinite(line.duration))
+  && (!track.interview || (Number.isFinite(track.interview.duration) && track.interview.duration > 0));
+const validAir = ({ list, at, lead, from }: NonNullable<Station['air']>) => [list,at,from].every(Number.isFinite)
+  && Array.isArray(lead) && lead.length <= 100 && lead.every(validSong);
 function validStation(s: Station) {
   if (!s || !Array.isArray(s.songs) || !s.songs.length || s.songs.length > 500) return false;
-  return s.songs.every(track => Number.isFinite(track.duration) && track.duration >= 5
-    && Array.isArray(track.lines) && track.lines.every(line => Number.isFinite(line.duration))
-    && (!track.interview || (Number.isFinite(track.interview.duration) && track.interview.duration > 0)))
-    && (!s.ads || s.ads.every(ad => Number.isFinite(ad.duration) && ad.duration > 0));
+  return s.songs.every(validSong)
+    && (!s.ads || s.ads.every(ad => Number.isFinite(ad.duration) && ad.duration > 0))
+    && (!s.air || validAir(s.air));
 }
+const source: StationSource = {
+  load: list => api<Station>('station' + (list === undefined ? '' : '?list=' + list)).then(s => validStation(s) ? s : null, () => null),
+  air: '/api/station/air', live: '/api/station/live',
+};
 
 export type Listening = 'home'|'room'|null;
 export function radio(notify: (location: Listening)=>void) {
@@ -28,7 +37,8 @@ export function radio(notify: (location: Listening)=>void) {
   const mute = byId<HTMLButtonElement>('radio-mute');
   const display = byId('radio-track');
   const track = byId('playing');
-  let station: Station | null = null, fetched = 0, running = false, audible = false;
+  let station: Station | null = null, clockLead = 0, fetched = 0, running = false, audible = false;
+  let leave = () => {};
   let inside = false, fromHome = false, paused = false, failed = false;
   let volume = 48, previous = 48, title = '';
   let generation = 0, tick = 0, timeout = 0;
@@ -96,6 +106,7 @@ export function radio(notify: (location: Listening)=>void) {
     reflect(false);
     clearInterval(tick);
     clearTimeout(timeout);
+    leave();
     reset(music);
     reset(voice);
     if('mediaSession' in navigator){
@@ -140,7 +151,7 @@ export function radio(notify: (location: Listening)=>void) {
   function sync() {
     if (!running || !station) return;
     try {
-      const tuned = tuneIn(station,localClockSeconds());
+      const tuned = tuneIn(station,localClockSeconds()+clockLead);
       const {song,songOffset,ad,interview,talk} = onAir(tuned.program,tuned.position);
       const item = ad ? ad.spot : interview ? interview.piece : song;
       const next = ad ? ad.spot.product : interview ? 'Behind the song · '+song.title : song.title + ' · ' + song.artist;
@@ -171,14 +182,21 @@ export function radio(notify: (location: Listening)=>void) {
     timeout=window.setTimeout(()=>{if(running && (!music.dataset.source||music.readyState<2))stop(true);},15000);
     try {
       if (!station || Date.now()-fetched>300000) {
-        const response = await api<Station>('station');
+        const response = await source.load();
         if (expected !== generation) return;
-        if (!validStation(response)) throw Error('Station offline');
+        if (!response) throw Error('Station offline');
         station = response;
         fetched=Date.now();
       }
       sync();
-      if (running) tick=window.setInterval(sync,350);
+      if (!running) return;
+      tick=window.setInterval(sync,350);
+      // While it plays it follows the station: what Thomas puts on goes on here at the same moment.
+      leave=followStation(source,station,followed=>{
+        if (!validStation(followed.station)) return;
+        ({station,clockLead}=followed);
+        sync();
+      });
     } catch { if(expected===generation)stop(true); }
   }
   function setVolume(value:number) {

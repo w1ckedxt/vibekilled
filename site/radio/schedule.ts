@@ -1,11 +1,14 @@
 import { seededRandom } from './random';
 import type { Daypart, RadioSong, Station } from './types';
+import { onPlaylist } from './playlist';
 import { buildProgram, layOutSongs, type Program, type RoundTimes } from './program';
 
 /**
  * The station's day, on the listener's own clock: four parts, each with the songs that belong in it. A part
  * plays round after round of its songs, every round in another order. A part never cuts a song off: it takes
  * over when the last song of the part before it has ended.
+ *
+ * A station with a playlist of its owner's (`air`) leaves all that: it plays that list, for everyone at the same moment (playlist.ts).
  */
 const SECONDS_PER_HOUR = 3600;
 export const PART_HOURS = 6;
@@ -119,8 +122,15 @@ function partAt(station: Station, localSeconds: number): Part {
   return parts.find((part) => localSeconds < part.endsAt)!;
 }
 
-/** What the station plays at this moment of the listener's own clock. */
-export function tuneIn(station: Station, localSeconds: number): Tuned {
+const SECONDS_PER_DAY = 24 * SECONDS_PER_HOUR;
+const daypartAt = (localSeconds: number): Daypart => DAYPARTS[Math.floor((localSeconds % SECONDS_PER_DAY) / PART_SECONDS)];
+
+/** The moment a time on this device's own clock stands for: UTC, in seconds. */
+const onThisDevice = (localSeconds: number): number => localSeconds + new Date().getTimezoneOffset() * 60;
+
+/** What the station plays at this moment of the listener's own clock. Whoever answers for a clock elsewhere says which moment that is (`utcSeconds`). */
+export function tuneIn(station: Station, localSeconds: number, utcSeconds = onThisDevice(localSeconds)): Tuned {
+  if (station.air) return { daypart: daypartAt(localSeconds), ...onPlaylist(station, station.air, utcSeconds) };
   const part = partAt(station, localSeconds);
   return { daypart: part.daypart, ...inPart(station, part, localSeconds) };
 }
@@ -129,4 +139,3 @@ export function tuneIn(station: Station, localSeconds: number): Tuned {
 export function localClockSeconds(now = new Date()): number {
   return now.getTime() / 1000 - now.getTimezoneOffset() * 60;
 }
-

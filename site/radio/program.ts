@@ -152,13 +152,13 @@ function introOf(item: ProgramItem, followsLeadOut: boolean, random: () => numbe
  * Lays out the songs of one round: their order, the commercials between them, and when each starts. It is the
  * first thing a round draws from its random source, so whoever needs only a round's clock (schedule.ts walks a
  * year of them to know what is on now) gets the same songs at the same moments as the whole program gives, without
- * the work of laying out what the hosts say.
+ * the work of laying out what the hosts say. With `inOrder` the songs keep the station's own order.
  */
-export function layOutSongs(station: Station, random: () => number): RoundTimes {
+export function layOutSongs(station: Station, random: () => number, inOrder = false): RoundTimes {
   const items: ProgramItem[] = [];
   let duration = 0;
   const ads = station.ads ?? [];
-  shuffled(station.songs, random).forEach((song, index) => {
+  (inOrder ? station.songs : shuffled(station.songs, random)).forEach((song, index) => {
     const ad = index % AD_EVERY_SONGS === AD_EVERY_SONGS - 1 ? (pick(ads, random) ?? null) : null;
     duration += (ad?.duration ?? 0) + (song.interview?.duration ?? 0);
     items.push({ song, startsAt: duration, ad });
@@ -171,8 +171,8 @@ export function layOutSongs(station: Station, random: () => number): RoundTimes 
  * Lays out one round. The same station and random source always give the same program. A round stands on its
  * own: nothing in it talks over the end of the round before, because that round had another order.
  */
-export function buildProgram(station: Station, random: () => number): Program {
-  const { items, duration } = layOutSongs(station, random);
+export function buildProgram(station: Station, random: () => number, inOrder = false): Program {
+  const { items, duration } = layOutSongs(station, random, inOrder);
 
   const talks: Talk[] = [];
   const carriesChart: Pick<ChartSlot, 'item' | 'instead'>[] = [];

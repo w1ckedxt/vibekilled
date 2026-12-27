@@ -132,8 +132,27 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext) {
   }
   if (path === '/api/status') return json(await m.board());
   if (path === '/api/reports') return json(await monitor(env).reports());
+  if (path === '/api/station/live') {
+    // The station's live line, passed straight on from Leonida. It only ever says that something changed.
+    if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return json({error:'WebSocket required'},426);
+    const line = await fetch('https://leonidaguesser.com/api/stations/flamingo/live', { headers:{upgrade:'websocket'}, redirect:'manual' }).catch(()=>null);
+    return line?.webSocket ? line : json({error:'Station offline'},503);
+  }
+  if (path === '/api/station/air') {
+    // Where the station is this moment. Web Is Wild gives the audio its whole addresses, as it does for the station.
+    const upstream = await fetch('https://webiswild.com/api/station/air', {
+      headers: {accept:'application/json'}, redirect:'manual', signal: AbortSignal.timeout(7000),
+    }).catch(()=>null);
+    if (!upstream?.ok) {
+      await upstream?.body?.cancel();
+      return json({error:'Station offline'},503);
+    }
+    return new Response(upstream.body, { headers: {'content-type':'application/json', 'cache-control':'no-store', 'x-robots-tag':'noindex'} });
+  }
   if (path === '/api/station') {
-    const upstream = await fetch('https://webiswild.com/api/station', {
+    // A page that heard of another playlist names its number, so the answer kept here is never the one before it.
+    const list = /^\d{1,9}$/.exec(url.searchParams.get('list') ?? '')?.[0];
+    const upstream = await fetch('https://webiswild.com/api/station' + (list ? '?list=' + list : ''), {
       headers: {accept:'application/json'}, redirect:'manual', signal: AbortSignal.timeout(7000),
       cf: { cacheEverything: true, cacheTtl: 120 },
     });
