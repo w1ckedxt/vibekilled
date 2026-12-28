@@ -114,7 +114,7 @@ export class Visits extends DurableObject<Env> {
     return {
       date: dateOf(Date.now()), ...this.summary(),
       online: this.sql.exec<{n:number}>('SELECT COUNT(*) n FROM visitors WHERE seen>?',cutoff).one().n,
-      radio: this.sql.exec<Traffic['radio']>(`SELECT
+      radio: {...this.sql.exec<Omit<Traffic['radio'],'countries'>>(`SELECT
         COUNT(DISTINCT key) FILTER (WHERE home OR room) AS today,
         COUNT(DISTINCT key) FILTER (WHERE seen>? AND place IS NOT NULL) AS now,
         COUNT(DISTINCT key) FILTER (WHERE seen>? AND place='home') AS home,
@@ -122,6 +122,9 @@ export class Visits extends DurableObject<Env> {
         COUNT(DISTINCT key) FILTER (WHERE home) AS homeToday,
         COUNT(DISTINCT key) FILTER (WHERE room) AS roomToday
         FROM radio`,cutoff,cutoff,cutoff).one(),
+        countries: this.sql.exec<Traffic['radio']['countries'][number]>(`SELECT v.country,COUNT(DISTINCT r.key) AS count
+          FROM radio r JOIN visitors v ON v.key=r.key WHERE r.seen>? AND r.place IS NOT NULL AND v.country<>''
+          GROUP BY v.country ORDER BY count DESC,v.country`,cutoff).toArray()},
       countries: this.sql.exec<Traffic['countries'][number]>(
         'SELECT country,COUNT(*) visitors,SUM(seen>?) online FROM visitors GROUP BY country ORDER BY visitors DESC',cutoff).toArray(),
       referrals: this.sql.exec<Traffic['referrals'][number]>(

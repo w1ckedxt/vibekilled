@@ -42,12 +42,12 @@ test('workerd · radio listeners are distinct per browser across tabs, places, d
   await send(a,tab2,1,'home');
   await send(a,tab1,2,'home');
   await send(a,tab2,2,null);
-  assert.deepEqual((await stats()).radio,{today:1,now:1,home:1,room:0,homeToday:1,roomToday:0});
+  assert.deepEqual((await stats()).radio,{today:1,now:1,home:1,room:0,homeToday:1,roomToday:0,countries:[{country:'NL',count:1}]});
   await send(a,tab1,3,'room');
   await send(a,tab1,2,'home');
   await send(b,tab1,1,'home');
   const both=await stats();
-  assert.deepEqual(both.radio,{today:2,now:2,home:1,room:1,homeToday:2,roomToday:1});
+  assert.deepEqual(both.radio,{today:2,now:2,home:1,room:1,homeToday:2,roomToday:1,countries:[{country:'BE',count:1},{country:'NL',count:1}]});
   assert.equal(both.recent.length,3);
   assert.equal(both.countries.length,2);
   assert.ok(both.countries.every((item:{online:number})=>item.online===1));
@@ -55,7 +55,7 @@ test('workerd · radio listeners are distinct per browser across tabs, places, d
   await send(a,tab1,5,null);
   await send(a,tab1,4,'room');
   await send(b,tab1,2,null);
-  assert.deepEqual((await stats()).radio,{today:2,now:0,home:0,room:0,homeToday:2,roomToday:1});
+  assert.deepEqual((await stats()).radio,{today:2,now:0,home:0,room:0,homeToday:2,roomToday:1,countries:[]});
 });
 
 test('workerd · a browser that opened the dashboard stays out of every visit count',async t=>{

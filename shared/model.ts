@@ -66,7 +66,8 @@ export type Packet =
   | { type: 'closed' | 'muted' };
 export type VisitEvent = 'view' | 'history' | 'inspect' | 'help' | 'share' | 'heartbeat' | 'leave';
 export type RadioPresence = { tab: string; seq: number; where: 'home'|'room'|null };
-export type Audience = { today: number; now: number; home: number; room: number; homeToday: number; roomToday: number };
+export type Audience = { today: number; now: number; home: number; room: number; homeToday: number; roomToday: number;
+  /** Browsers that listen right now, per country. */ countries: { country: string; count: number }[] };
 export type Traffic = {
   date: string; online: number; visitors: number; views: number;
   radio: Audience;
