@@ -109,22 +109,27 @@ export class Visits extends DurableObject<Env> {
     return this.sql.exec<{visitors: number;views: number}>(
       'SELECT COUNT(*) visitors, COALESCE(SUM(views),0) views FROM visitors').one();
   }
+  // A listener without a country still counts. Only the counts leave this object.
+  listeners() {
+    const cutoff = Date.now()-quiet;
+    const rows = this.sql.exec<Traffic['radio']['countries'][number]>(`SELECT COALESCE(v.country,'') AS country,COUNT(DISTINCT r.key) AS count
+      FROM radio r LEFT JOIN visitors v ON v.key=r.key WHERE r.seen>? AND r.place IS NOT NULL
+      GROUP BY v.country ORDER BY count DESC,v.country`,cutoff).toArray();
+    return {ears:rows.filter(row=>/^[A-Z]{2}$/.test(row.country)), total:rows.reduce((n,row)=>n+row.count,0)};
+  }
   report(): Traffic {
     const cutoff=Date.now()-quiet;
+    const {ears:countries,total:now}=this.listeners();
     return {
       date: dateOf(Date.now()), ...this.summary(),
       online: this.sql.exec<{n:number}>('SELECT COUNT(*) n FROM visitors WHERE seen>?',cutoff).one().n,
-      radio: {...this.sql.exec<Omit<Traffic['radio'],'countries'>>(`SELECT
+      radio: {...this.sql.exec<Omit<Traffic['radio'],'countries'|'now'>>(`SELECT
         COUNT(DISTINCT key) FILTER (WHERE home OR room) AS today,
-        COUNT(DISTINCT key) FILTER (WHERE seen>? AND place IS NOT NULL) AS now,
         COUNT(DISTINCT key) FILTER (WHERE seen>? AND place='home') AS home,
         COUNT(DISTINCT key) FILTER (WHERE seen>? AND place='room') AS room,
         COUNT(DISTINCT key) FILTER (WHERE home) AS homeToday,
         COUNT(DISTINCT key) FILTER (WHERE room) AS roomToday
-        FROM radio`,cutoff,cutoff,cutoff).one(),
-        countries: this.sql.exec<Traffic['radio']['countries'][number]>(`SELECT v.country,COUNT(DISTINCT r.key) AS count
-          FROM radio r JOIN visitors v ON v.key=r.key WHERE r.seen>? AND r.place IS NOT NULL AND v.country<>''
-          GROUP BY v.country ORDER BY count DESC,v.country`,cutoff).toArray()},
+        FROM radio`,cutoff,cutoff).one(), now, countries},
       countries: this.sql.exec<Traffic['countries'][number]>(
         'SELECT country,COUNT(*) visitors,SUM(seen>?) online FROM visitors GROUP BY country ORDER BY visitors DESC',cutoff).toArray(),
       referrals: this.sql.exec<Traffic['referrals'][number]>(
