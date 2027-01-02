@@ -10,7 +10,7 @@ export const lastWeek = (env: Env, now: number) => Promise.all(Array.from({lengt
   return {date: dateOf(t), ...await visits(env,t).summary()};
 }));
 export const actions = new Set<string>([
-  'view', 'inspect', 'history', 'help', 'share', 'heartbeat', 'leave',
+  'view', 'inspect', 'history', 'help', 'share', 'heartbeat', 'leave', 'touch',
   ...projects.flatMap(p => ['seen/' + p.id, 'click/' + p.id]),
 ]);
 // The page reports every 45 seconds while it is visible or plays music, and once more when it is hidden.
@@ -18,6 +18,8 @@ const quiet = 1.5 * minute;
 // After half an hour away the same browser starts a new visit.
 const pause = 30 * minute;
 export type Origin = { country: string; place: string };
+// Opened the page but not counted: nothing shows a person yet, or it looks like a program.
+export type Waiting = 'unsure'|'program';
 const channels = new Set(['Reddit','X','Google','Lifthill','Web Is Wild','Direct','Other',
   'Bing','DuckDuckGo','ChatGPT','Claude','Gemini','Perplexity','Copilot','Invitation']);
 
@@ -42,6 +44,7 @@ export class Visits extends DurableObject<Env> {
       );
       CREATE TABLE IF NOT EXISTS stays(id INTEGER PRIMARY KEY, key TEXT, seen INTEGER, away INTEGER, used INTEGER);
       CREATE INDEX IF NOT EXISTS by_visitor ON stays(key,id);
+      CREATE TABLE IF NOT EXISTS waiting(key TEXT PRIMARY KEY, why TEXT, channel TEXT, landing TEXT);
     `);
     // Added on 23 December 2026: where an action came from and the visit it belongs to.
     if (!this.sql.exec("SELECT 1 FROM pragma_table_info('activity') WHERE name='stay'").toArray().length) {
@@ -65,7 +68,7 @@ export class Visits extends DurableObject<Env> {
   }
 
   // Add up the time a browser really uses the page. A hidden page or a missing signal adds nothing.
-  private stay(key: string, now: number, leaving: boolean) {
+  private stay(key: string, now: number, leaving: boolean, waited: number) {
     const last=this.sql.exec<{id:number;seen:number;away:number}>(
       'SELECT id,seen,away FROM stays WHERE key=? ORDER BY id DESC LIMIT 1',key).toArray()[0];
     if(last && now-last.seen<pause){
@@ -75,15 +78,39 @@ export class Visits extends DurableObject<Env> {
       return last.id;
     }
     if(leaving)return null;
-    return this.sql.exec<{id:number}>('INSERT INTO stays(key,seen,away,used) VALUES(?,?,0,0) RETURNING id',key,now).one().id;
+    // The time the page was already in sight before the visit counted belongs to it.
+    return this.sql.exec<{id:number}>('INSERT INTO stays(key,seen,away,used) VALUES(?,?,0,?) RETURNING id',
+      key,now,Math.round(Math.min(Math.max(waited,0),quiet))).one().id;
   }
 
-  async record(key: string, {country, place}: Origin, channel: string, action: string, radio?: RadioPresence, landing?:Service) {
+  private visitor(key: string) {
+    return this.sql.exec<{seen:number;channel:string}>('SELECT seen,channel FROM visitors WHERE key=?', key).toArray()[0];
+  }
+  // The day's data leaves a week later, whether anyone counted or only waited.
+  private async expire(now: number) {
+    if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm((Math.floor(now / day) + 8) * day);
+  }
+
+  async wait(key: string, why: Waiting, channel: string, landing?: Service) {
+    if (this.visitor(key)) return;
+    this.sql.exec('INSERT OR REPLACE INTO waiting VALUES(?,?,?,?)', key, why, channel, landing ?? null);
+    await this.expire(Date.now());
+  }
+
+  async record(key: string, origin: Origin, channel: string, action: string, radio?: RadioPresence, landing?:Service, waited=0) {
     if (!actions.has(action)) return;
+    const held = this.sql.exec<{why:Waiting;channel:string;landing:Service|null}>(
+      'DELETE FROM waiting WHERE key=? RETURNING why,channel,landing', key).toArray()[0];
+    // What looked like a program turned out to be a person: its view counts now, at this moment.
+    if (held?.why === 'program' && action !== 'view') await this.count(key, origin, held.channel, 'view', undefined, held.landing ?? undefined);
+    if (action !== 'touch') await this.count(key, origin, channel, action, radio, landing, waited);
+  }
+
+  private async count(key: string, {country, place}: Origin, channel: string, action: string, radio?: RadioPresence, landing?:Service, waited=0) {
     if (!channels.has(channel)) channel = 'Other';
     const now = Date.now();
-    const before = this.sql.exec<{seen:number;channel:string}>('SELECT seen,channel FROM visitors WHERE key=?', key).toArray()[0];
-    const stay = this.stay(key, now, action === 'leave');
+    const before = this.visitor(key);
+    const stay = this.stay(key, now, action === 'leave', waited);
     if (action === 'leave') {
       this.sql.exec('UPDATE visitors SET seen=0 WHERE key=?', key);
       return;
@@ -104,9 +131,7 @@ export class Visits extends DurableObject<Env> {
         now, listening ?? action, country, place, before?.channel ?? channel, stay).one();
       this.sql.exec('DELETE FROM activity WHERE id<=?', id - 40);
     }
-    if (!before && (await this.ctx.storage.getAlarm()) === null) {
-      await this.ctx.storage.setAlarm((Math.floor(now / day) + 8) * day);
-    }
+    if (!before) await this.expire(now);
   }
 
   summary() {
@@ -127,6 +152,8 @@ export class Visits extends DurableObject<Env> {
     return {
       date: dateOf(Date.now()), ...this.summary(),
       online: this.sql.exec<{n:number}>('SELECT COUNT(*) n FROM visitors WHERE seen>?',cutoff).one().n,
+      ...this.sql.exec<{unsure:number;programs:number}>(`SELECT COUNT(*) FILTER (WHERE why='unsure') AS unsure,
+        COUNT(*) FILTER (WHERE why='program') AS programs FROM waiting`).one(),
       radio: {...this.sql.exec<Omit<Traffic['radio'],'countries'|'now'>>(`SELECT
         COUNT(DISTINCT key) FILTER (WHERE home OR room) AS today,
         COUNT(DISTINCT key) FILTER (WHERE seen>? AND place='home') AS home,

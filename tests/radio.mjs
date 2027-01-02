@@ -1,5 +1,5 @@
 import { runtime } from './runtime.mjs';
-import { inChrome, observe, checkRadio, checkStopped } from './chrome.mjs';
+import { inChrome, asPerson, observe, checkRadio, checkStopped } from './chrome.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 
@@ -24,8 +24,8 @@ try {
   };
   await sample(0);
   await inChrome(async browser=>{
-    const home=await browser.newPage({viewport:{width:1366,height:900},reducedMotion:'reduce'});
-    const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+    const home=await asPerson(browser,{viewport:{width:1366,height:900},reducedMotion:'reduce'});
+    const phone=await asPerson(browser,{viewport:{width:390,height:844},isMobile:true,hasTouch:true});
     const dashboard=await browser.newPage({viewport:{width:1350,height:940}});
     const errors=[];
     const a=await observe(home,errors),b=await observe(phone,errors);

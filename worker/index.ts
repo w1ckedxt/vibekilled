@@ -5,6 +5,7 @@ import { cookie, country, network, place, session, sign } from './auth';
 import { actions, dateOf, visits } from './visits';
 import { json, readJson, record } from './http';
 import { admin } from './admin';
+import { looksLikeProgram } from './robots';
 import { wall } from './wall';
 import { minute, type RadioPresence } from '../shared/model';
 import { landing } from './page';
@@ -107,8 +108,17 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext) {
         (state.where!=='home'&&state.where!=='room'&&state.where!==null))return json({error:'Invalid radio status'},400);
       radio={tab:await sign(env,key+':radio:'+state.tab),seq:state.seq,where:state.where};
     }
-    const saved=visits(env,now).record(key,{country:country(req),place:place(req)},typeof body.channel==='string'?body.channel:'Direct',body.action,radio,
-      body.action==='view'?serviceId(body.landing):undefined);
+    const view=body.action==='view', channel=typeof body.channel==='string'?body.channel:'Direct';
+    const landing=view?serviceId(body.landing):undefined;
+    // A steered browser never counts; a program by name or network only once it is really touched.
+    const program=body.steered===true || body.touched!==true && looksLikeProgram(req);
+    const counter=visits(env,now);
+    if(program || view && body.wait===true){
+      if(view)ctx.waitUntil(counter.wait(key,program?'program':'unsure',channel,landing));
+      return json({ok:true});
+    }
+    const waited=typeof body.waited==='number'&&Number.isFinite(body.waited)?body.waited:0;
+    const saved=counter.record(key,{country:country(req),place:place(req)},channel,body.action,radio,landing,waited);
     if(radio)await saved;
     else ctx.waitUntil(saved);
     return json({ok:true});

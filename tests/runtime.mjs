@@ -3,6 +3,8 @@ import { build } from 'esbuild';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 
+// An ordinary browser name: without one a request is taken for a program.
+export const person='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
 export async function runtime(browser=false,gifSearch=undefined) {
   const localKey = randomUUID(), wallKey = randomUUID()+randomUUID();
   // What the simulated mail service still turns down: notices to the owner, and per address the error codes to give.
@@ -50,6 +52,6 @@ export async function runtime(browser=false,gifSearch=undefined) {
     },
   }));
   const origin=(await mf.ready).origin;
-  const get=(path,init)=>mf.dispatchFetch(origin+path,init);
+  const get=(path,init)=>mf.dispatchFetch(origin+path,{...init,headers:{'user-agent':person,...init?.headers}});
   return {mf,origin,get,localKey,wallKey,alerts,emails,notices,refusals};
 }

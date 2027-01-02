@@ -1,5 +1,5 @@
 import { runtime } from './runtime.mjs';
-import { inChrome, observe, checkRadio, checkStopped } from './chrome.mjs';
+import { inChrome, asPerson, observe, checkRadio, checkStopped } from './chrome.mjs';
 import { makeShare } from './share.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -34,8 +34,8 @@ async function say(page, text){
 try{
   await sample(time);
   await inChrome(async browser=>{
-    const a=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'});
-    const b=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+    const a=await asPerson(browser,{viewport:{width:1440,height:960},reducedMotion:'reduce'});
+    const b=await asPerson(browser,{viewport:{width:390,height:844},isMobile:true,hasTouch:true});
     const admin=await browser.newPage({viewport:{width:1400,height:900}});
     const ar=await observe(a,errors), br=await observe(b,errors);
     await observe(admin,errors);

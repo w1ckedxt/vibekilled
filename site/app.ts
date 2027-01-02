@@ -5,7 +5,8 @@ import './tickets.css';
 import { type Board, type Entry, type Archive, type Report, type RadioPresence, maxAge, services, roomTimeout } from '../shared/model';
 import { activity, ago, clockTag, duration, elapsed, escape, icon, logo, plural, serviceList, serviceRows } from '../shared/view';
 import { origin, serviceId, serviceUrl } from '../shared/services';
-import { all, api, byId, dayTime, endpoint, rehearsal, toast } from './dom';
+import { all, api, byId, dayTime, rehearsal, toast } from './dom';
+import { visitCounter } from './visit';
 import { chat } from './chat';
 
 let data: Board = JSON.parse(byId('initial').textContent!);
@@ -68,11 +69,7 @@ function referrer() {
   if(/^google\.(?:[a-z]{2,3}|co\.[a-z]{2})$/.test(host.replace(/^www\./,'')))return 'Google';
   return 'Other';
 }
-const channel=referrer();
-function track(action: string, radio?: RadioPresence) {
-  if(rehearsal)return;
-  void fetch(endpoint('visit'),{method:'POST',keepalive:true,body:JSON.stringify({action,channel,radio,landing:action==='view'?focus:undefined})}).catch(()=>undefined);
-}
+const track=visitCounter(referrer(),focus);
 function heartbeat(changed=false){
   if(audio.where||changed){
     audio.seq++;

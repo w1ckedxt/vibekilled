@@ -70,6 +70,8 @@ export type Audience = { today: number; now: number; home: number; room: number;
   /** Browsers that listen right now, per country. */ countries: { country: string; count: number }[] };
 export type Traffic = {
   date: string; online: number; visitors: number; views: number;
+  // Opened the page today and not counted: not yet sure that somebody is there, or probably a program.
+  unsure: number; programs: number;
   radio: Audience;
   countries: { country: string; visitors: number; online: number }[];
   referrals: { channel: string; visitors: number }[];

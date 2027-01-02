@@ -11,7 +11,7 @@ main.wrap{padding-bottom:50px}
 #refresh,.note,.empty-note{color:var(--dusk);font-size:14px}
 #refresh{min-height:44px;color:var(--violet)}
 #kpis,.grid,.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
-#kpis{grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:26px 0 20px}
+#kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:26px 0 20px}
 #kpis div{padding:18px 17px;color:#d4cde8;font-size:14px}
 #kpis b{font:400 50px/1 var(--pixel);color:var(--paper);display:block;margin-top:8px;overflow-wrap:anywhere}
 #kpis div:first-child{background:linear-gradient(130deg,#1d343b,var(--panel));border-color:#2d4b52}
@@ -61,7 +61,6 @@ td:first-child,th:first-child{text-align:left}
 .review button{padding:10px;color:var(--violet)}
 .review button.mute{color:var(--coral)}
 .privacy{margin:25px 0 0}
-@media(max-width:1070px){#kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){
   header.wrap nav a{display:none}
   .grid{grid-template-columns:100%;gap:16px}

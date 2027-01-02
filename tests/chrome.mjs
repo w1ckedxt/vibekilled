@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { person } from './runtime.mjs';
 
 export async function inChrome(fn) {
   const temp=await mkdtemp(join(tmpdir(),'vibekilled-browser-'));
@@ -22,6 +23,13 @@ export async function inChrome(fn) {
     else delete process.env.TMPDIR;
     await rm(temp,{recursive:true,force:true});
   }
+}
+
+// The counts leave programs out, and a driven headless Chrome is one. A test that counts visits says it is a person.
+export async function asPerson(browser,options) {
+  const page=await browser.newPage({...options,userAgent:person});
+  await page.addInitScript(()=>Object.defineProperty(Navigator.prototype,'webdriver',{get:()=>false}));
+  return page;
 }
 
 export async function observe(page,errors) {

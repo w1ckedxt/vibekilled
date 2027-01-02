@@ -62,6 +62,7 @@ function render({board,traffic,week,totals,current,telegram,mail}:AdminData) {
   const cards: [string,number][] = [
     ['Nu online',traffic.online],['Bezoekers vandaag',traffic.visitors],['Weergaven vandaag',traffic.views],
     ['Nu in de kamer',board.active?.online??0],['Radio aan',traffic.radio.now],['Gatherings',board.count],
+    ['Nog onzeker',traffic.unsure],['Programma’s',traffic.programs],
   ];
   fill('kpis',cards.map(([name,n])=>'<div class="panel"><span>'+name+'</span><b>'+format(n)+'</b></div>').join(''));
   const weeklyMax=Math.max(1,...week.map(d=>d.visitors));
