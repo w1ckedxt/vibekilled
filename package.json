@@ -12,7 +12,7 @@
     "lint": "npm run typecheck",
     "test": "node --import tsx --test tests/*.test.ts",
     "build": "npm run typecheck && npm run site && wrangler deploy --dry-run",
-    "test:browser": "node tests/browser.mjs && node tests/radio.mjs && node tests/discovery.mjs && node tests/gifs.mjs",
+    "test:browser": "node tests/browser.mjs && node tests/radio.mjs && node tests/discovery.mjs && node tests/gifs.mjs && node tests/people.mjs",
     "deploy": "npm run build && npm test && wrangler deploy"
   },
   "devDependencies": {
