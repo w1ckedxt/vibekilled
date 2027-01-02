@@ -1,7 +1,7 @@
 import { cookie, equal, network, session } from './auth';
 import { json, readJson, record } from './http';
 import { monitor, roomName } from './monitor';
-import { dateOf, day, visits } from './visits';
+import { day, lastWeek, visits } from './visits';
 import { checkChannel } from './telegram';
 import { invitations } from './invitations';
 import type { AdminData } from '../shared/model';
@@ -34,10 +34,7 @@ export async function admin(req: Request, env: Env, url: URL) {
   const now = Date.now(), m = monitor(env);
   const [board, report, traffic, mail, week] = await Promise.all([
     m.board(), m.report(), visits(env,now).report(), invitations(env).report(),
-    Promise.all(Array.from({length: 7}, async (_, i) => {
-      const t = now - (6-i)*day;
-      return {date: dateOf(t), ...await visits(env,t).summary()};
-    })),
+    lastWeek(env,now),
   ]);
   const current = board.active ? await env.ROOM.getByName(roomName(board.active.number)).review() : null;
   const data: AdminData = { board, current, ...report, traffic, mail, week };

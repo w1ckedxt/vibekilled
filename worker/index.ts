@@ -5,6 +5,7 @@ import { cookie, country, network, place, session, sign } from './auth';
 import { actions, dateOf, visits } from './visits';
 import { json, readJson, record } from './http';
 import { admin } from './admin';
+import { wall } from './wall';
 import { minute, type RadioPresence } from '../shared/model';
 import { landing } from './page';
 import { serviceFromPath, serviceId, servicePath } from '../shared/services';
@@ -49,6 +50,7 @@ async function handle(req: Request, env: Env, ctx: ExecutionContext) {
   if ((post || req.headers.has('upgrade')) && !safeOrigin(req,url)) return json({error: 'Origin refused'},403);
   if (!post && req.method !== 'GET' && req.method !== 'HEAD') return json({error:'Invalid method'},405);
   if (path.startsWith('/api/admin/')) return admin(req,env,url);
+  if (path === '/api/wall' && req.method === 'GET') return wall(req,env);
   const test = url.searchParams.get('drill') === '1';
   if (test && (!('REHEARSAL_AT' in env) || !await session(req,env,'admin'))) return json({error:'Private rehearsal'},403);
   if(!post && !test){

@@ -5,6 +5,10 @@ import { projects } from '../shared/projects';
 export const day = 86_400_000;
 export const dateOf = (time: number) => new Date(time).toISOString().slice(0, 10);
 export const visits = (env: Env, time: number) => env.VISITS.getByName('day/' + dateOf(time));
+export const lastWeek = (env: Env, now: number) => Promise.all(Array.from({length: 7}, async (_, i) => {
+  const t = now - (6-i)*day;
+  return {date: dateOf(t), ...await visits(env,t).summary()};
+}));
 export const actions = new Set<string>([
   'view', 'inspect', 'history', 'help', 'share', 'heartbeat', 'leave',
   ...projects.flatMap(p => ['seen/' + p.id, 'click/' + p.id]),

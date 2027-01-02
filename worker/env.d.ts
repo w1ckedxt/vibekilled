@@ -15,6 +15,7 @@ interface __BaseEnv_Env {
 	TELEGRAM_CHAT_ID: string;
 	INDEXNOW_KEY: string;
 	OWNER_EMAIL: string;
+	WALL_KEY: string;
 	MONITOR: DurableObjectNamespace<import("./index").Monitor>;
 	ROOM: DurableObjectNamespace<import("./index").Gathering>;
 	VISITS: DurableObjectNamespace<import("./index").Visits>;
@@ -32,7 +33,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "ADMIN_TOKEN" | "SESSION_KEY" | "TELEGRAM_BOT_TOKEN" | "TELEGRAM_CHAT_ID" | "INDEXNOW_KEY" | "OWNER_EMAIL">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "ADMIN_TOKEN" | "SESSION_KEY" | "TELEGRAM_BOT_TOKEN" | "TELEGRAM_CHAT_ID" | "INDEXNOW_KEY" | "OWNER_EMAIL" | "WALL_KEY">> {}
 }
 declare module "*.txt" {
 	const value: string;

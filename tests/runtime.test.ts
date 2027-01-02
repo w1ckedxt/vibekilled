@@ -18,6 +18,29 @@ test('workerd · rate limits survive a new monitor call and a stale tick cannot 
   assert.ok(!JSON.stringify(board).includes(String(at+120000)));
 });
 
+test('workerd · the key of the studio wall reads the totals and where visitors came from, and opens nothing else',async t=>{
+  const {mf,origin,get,localKey,wallKey}=await runtime();
+  t.after(()=>mf.dispose());
+  await get('/_sample?at='+Date.now());
+  const guest=(await get('/')).headers.get('set-cookie')!.split(';')[0];
+  await get('/api/visit',{method:'POST',headers:{origin,cookie:guest},cf:{country:'NL',city:'Maastricht'},body:JSON.stringify({action:'view',channel:'Reddit'})});
+  const ask=(key:string,path='/api/wall',init:RequestInit={})=>get(path,{...init,headers:{...init.headers,...(key?{authorization:'Bearer '+key}:{})}});
+  for(const key of ['',localKey,'x'.repeat(50),wallKey+'a'])assert.equal((await ask(key)).status,401);
+  const answer=await ask(wallKey);
+  assert.equal(answer.status,200);
+  assert.match(answer.headers.get('cache-control')!,/no-store/);
+  assert.equal(answer.headers.get('set-cookie'),null);
+  const wall=await answer.json() as any;
+  assert.deepEqual(Object.keys(wall),['board','traffic','week','mail']);
+  assert.deepEqual(Object.keys(wall.board),['checkedAt','count','active','services']);
+  assert.ok(wall.board.services.length>0&&wall.board.services.every((s:object)=>Object.keys(s).every(k=>['id','state','recoveringAt'].includes(k))));
+  assert.deepEqual(Object.keys(wall.mail),['active','pending','invited','latest','groups']);
+  assert.equal(wall.week.length,7);
+  assert.deepEqual(wall.traffic.recent.map((r:any)=>[r.action,r.channel,r.country,r.place]),[['view','Reddit','NL','Maastricht']]);
+  assert.equal((await ask(wallKey,'/api/admin/stats')).status,401);
+  assert.equal((await ask(wallKey,'/api/wall',{method:'POST',headers:{origin}})).status,404);
+});
+
 test('workerd · radio listeners are distinct per browser across tabs, places, duplicates and out-of-order updates',async t=>{
   const {mf,origin,get,localKey}=await runtime();
   t.after(()=>mf.dispose());

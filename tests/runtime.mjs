@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 
 export async function runtime(browser=false,gifSearch=undefined) {
-  const localKey = randomUUID();
+  const localKey = randomUUID(), wallKey = randomUUID()+randomUUID();
   // What the simulated mail service still turns down: notices to the owner, and per address the error codes to give.
   const refusals={left:0,codes:{}};
   const config = JSON.parse(readFileSync('wrangler.jsonc','utf8'));
@@ -18,7 +18,7 @@ export async function runtime(browser=false,gifSearch=undefined) {
     email:{send_email:config.send_email},
     durableObjects: Object.fromEntries(config.durable_objects.bindings.map(b=>[b.name,{className:b.class_name,useSQLite:true}])),
     ratelimits: Object.fromEntries(config.ratelimits.map(({name,...limit})=>[name,limit])),
-    bindings: { ADMIN_TOKEN: localKey, REHEARSAL_AT:'1', SESSION_KEY: randomUUID(), TELEGRAM_BOT_TOKEN: 'unit-test-only', TELEGRAM_CHAT_ID:'123456789',INDEXNOW_KEY:'a'.repeat(40),OWNER_EMAIL:owner },
+    bindings: { ADMIN_TOKEN: localKey, WALL_KEY: wallKey, REHEARSAL_AT:'1', SESSION_KEY: randomUUID(), TELEGRAM_BOT_TOKEN: 'unit-test-only', TELEGRAM_CHAT_ID:'123456789',INDEXNOW_KEY:'a'.repeat(40),OWNER_EMAIL:owner },
     ...(browser ? { assets:{directory:'./dist',binding:'ASSETS',routerConfig:{has_user_worker:true},run_worker_first:[...config.assets.run_worker_first,'/_*'],assetConfig:{html_handling:'none'}} } : {}),
     outboundService: async req => {
       if(gifSearch&&new URL(req.url).origin==='https://gifsnap.com'){
@@ -51,5 +51,5 @@ export async function runtime(browser=false,gifSearch=undefined) {
   }));
   const origin=(await mf.ready).origin;
   const get=(path,init)=>mf.dispatchFetch(origin+path,init);
-  return {mf,origin,get,localKey,alerts,emails,notices,refusals};
+  return {mf,origin,get,localKey,wallKey,alerts,emails,notices,refusals};
 }

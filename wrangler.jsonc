@@ -22,7 +22,7 @@
     "logs": { "enabled": true, "invocation_logs": false },
     "traces": { "enabled": false }
   },
-  "secrets": { "required": ["ADMIN_TOKEN", "SESSION_KEY", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "INDEXNOW_KEY", "OWNER_EMAIL"] },
+  "secrets": { "required": ["ADMIN_TOKEN", "SESSION_KEY", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "INDEXNOW_KEY", "OWNER_EMAIL", "WALL_KEY"] },
   "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["Dead@VibeKilled.rip"] }],
   "triggers": { "crons": ["* * * * *"] },
   "durable_objects": {
