@@ -1,5 +1,5 @@
 import {mkdir} from 'node:fs/promises';
-import {inChrome,observe} from './chrome.mjs';
+import {inChrome,asPerson,observe} from './chrome.mjs';
 import {runtime} from './runtime.mjs';
 import assert from 'node:assert/strict';
 
@@ -32,7 +32,7 @@ const sizes=async(page,width,height=900)=>{
 try {
   await tick(start);
   await inChrome(async browser=>{
-    const p=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'});
+    const p=await asPerson(browser,{viewport:{width:1440,height:960},reducedMotion:'reduce'});
     const errors=[];
     const media=await observe(p,errors);
     await p.goto(origin+'/',{referer:'https://chatgpt.com/'});
@@ -50,6 +50,8 @@ try {
         await shot(p,'codex-desktop');
         await sizes(p,390,844);
         await shot(p,'codex-phone');
+        // A page opened without a source counts once somebody touches it.
+        await p.locator('h1').click();
       }
     }
     assert.deepEqual(media,{station:0,mp3:0});
